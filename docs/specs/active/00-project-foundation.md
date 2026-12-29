@@ -7,7 +7,7 @@ Make a clean checkout reproducible before implementing the solver. Define how br
 ## Scope
 
 - Package / Module: fluid-sim-webcam root and CI.
-- Modifies: package.json, package-lock.json, .nvmrc, .gitignore, tsconfig.json, biome.json, vite.config.ts, playwright.config.ts, stryker.config.mjs, index.html, src/main.ts, src/style.css, src/capabilities.ts, test/capabilities.test.ts, .npmrc, test/browser/capabilities.spec.ts, test/assets.test.ts, .github/workflows/{shared-baseline,build,pages}.yml, .github/renovate.json, README.md and CONTRIBUTING.md.
+- Modifies: package.json, package-lock.json, .nvmrc, .gitignore, tsconfig.json, biome.json, vite.config.ts, playwright.config.ts, stryker.config.mjs, index.html, src/main.ts, src/style.css, src/capabilities.ts, test/capabilities.test.ts, .npmrc, test/browser/capabilities.spec.ts, test/assets.test.ts, test/assetBudget.ts, test/browser/transfers.spec.ts, .github/workflows/{shared-baseline,build,pages}.yml, .github/renovate.json, README.md and CONTRIBUTING.md.
 - Off-limits: 01–02 solver modules, 03–04 tracking, 05–06 interaction and recording, 07–10 modes and 11 evidence.
 
 ## Non-Goals

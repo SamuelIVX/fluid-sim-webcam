@@ -1,30 +1,22 @@
 // Validate the real WebGL pipeline and initial transfer budget on the Pages artifact.
-import { expect, test } from "@playwright/test";
+
+import { expect, type Request, test } from "@playwright/test";
+import { measure, withinBudget } from "../assetBudget";
 
 test("pagesSmoke loads only the static shell under the project path", async ({
   page,
 }) => {
-  const requests: string[] = [];
-  page.on("request", (request) => requests.push(request.url()));
+  const requests: Request[] = [];
+  page.on("request", (request) => requests.push(request));
   const response = await page.goto("./");
   expect(response?.status()).toBe(200);
   await expect(page.locator("output")).toHaveAttribute(
     "data-status",
     "available",
   );
-  const bytes = await page.evaluate(() =>
-    [
-      ...performance.getEntriesByType("navigation"),
-      ...performance.getEntriesByType("resource"),
-    ].map((entry) => (entry as PerformanceResourceTiming).encodedBodySize),
-  );
-  expect(bytes.length).toBe(requests.length);
-  for (const url of requests)
-    expect(new URL(url).pathname).toMatch(
-      /^\/fluid-sim-webcam\/(assets\/index-[\w-]+\.(css|js))?$/,
-    );
-  expect(bytes.every((size) => size > 0)).toBe(true);
-  expect(bytes.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(500 * 1024);
+  const transfers = await measure(requests);
+  expect(transfers.length).toBeGreaterThanOrEqual(3);
+  expect(withinBudget(transfers, [], true)).toBe(true);
 });
 
 test("browserProbe draws and reads a known float texel", async ({ page }) => {

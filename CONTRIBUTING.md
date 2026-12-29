@@ -21,7 +21,7 @@ Use `npm run dev` for development and `npm run preview` for the built artifact. 
 
 Read the [spec index](README.md) and update the relevant spec alongside the change. Keep browser wiring in `src/main.ts`, pure support decisions in `src/capabilities.ts` and regression tests in `test/`. Use the module locations assigned by each phase. Exercise real browser behavior under `test/browser/`. A missing WebGL2 target fails the browser check. Record a supported hardware run separately before accepting numerical parity.
 
-The initial browser tests measure the actual shell and perform an RGBA16F draw and readback. Unit tests model the two transfer budgets. Replace the shell-only request list with pre- and post-opt-in network measurements when 03 introduces the detector. Use a fresh browser context and account for every request including workers and retries.
+The initial browser tests measure the actual shell and perform an RGBA16F draw and readback. A local HTTP fixture checks both transfer limits in Chromium with real worker requests, retries and a missing stylesheet. Replace the shell-only request list with pre- and post-opt-in network measurements when 03 introduces the detector. Use a fresh browser context and account for every request including workers and retries.
 
 Stryker mutates deterministic production TypeScript, excluding the DOM entry point. Review `reports/mutation/` for surviving mutants even above the 90% floor. The shared action tests changed files on PRs and all eligible files on main, weekly and manually. The scoped minimatch override addresses the advisory affecting Stryker's 10.x dependency. Re-evaluate it on Stryker upgrades.
 
