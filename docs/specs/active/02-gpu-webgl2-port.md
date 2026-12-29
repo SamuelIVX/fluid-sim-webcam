@@ -78,8 +78,11 @@ Register webglcontextlost and webglcontextrestored at the canvas boundary. Preve
 
 ## Current State
 
-- [verified] The [project plan](../../../README.md) assigns this phase to spec 02. This revision contains specifications only.
-- [unverified] Measure texture support, parity tolerances and frame budgets on named hardware.
+- [verified] In headless Chrome 159.0.8154.113 on the README M4 using ANGLE Metal, the 512² simulation and 1920×1080 display measured a 6.0 ms median over 300 frames after 30 warmups. Each frame included one moving unit impulse, two 30-sweep projections, display and a one-pixel readback to wait for completion. This measures completed work without tracking or presentation latency.
+- [verified] Isolated advection peak absolute errors for 1, 30 and 60 cells/s were 0.0004232, 0 and 0 with half-float storage and 0.00000356, 0 and 0 with float32 on Metal. SwiftShader half-float results were 0.0000651, 0 and 0. The initial Metal trajectory error was 4.45%. Explicit half rounding on gradient and velocity advection writes reduced it to 0.361% over 60 ticks. SwiftShader measured 0.383%. The original 2% threshold remains in force.
+- [verified] Metal peak divergence fell from 0.0012493 to 0.0007563 per second after 40 sweeps. The isolated divergence error was zero and maximum dye diffusion error was 0.000157 or less. The 64² Metal soak passed all 10,000 ticks with RG16F velocity, RGBA16F dye, R16F divergence and R32F pressure. Peak speed including injection was 69.657 cells/s. Peak absolute pressure was 15.3531 and peak absolute divergence was 32/s. Peak final total dye was 5.2497. Each tick packed intermediate draws into an RGBA32F atlas for one readback.
+- [verified] Browser checks exercise context restoration, masked targets, compile failure cleanup, display interpolation and retained snapshots. Call `captureFields()` before a tick and `takeFields()` afterward. Drop the returned arrays to release them. Grid coordinates start at the bottom-left interior cell (0, 0). A radius-one splat at an integer center affects one cell.
+- [unverified] Desktop and tracking-on measurements remain separate. See [the contributor guide](../../../CONTRIBUTING.md#webgl2-checks) for reproduction commands.
 
 ## Tests
 

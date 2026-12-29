@@ -18,7 +18,8 @@
     "test:mutation": "stryker run",
     "build": "vite build",
     "preview": "vite preview",
-    "test:soak": "CPU_SOAK=1 vitest run test/cpu/soak.test.ts --reporter=verbose"
+    "test:soak": "CPU_SOAK=1 vitest run test/cpu/soak.test.ts --reporter=verbose",
+    "test:gpu": "playwright test -c playwright.gpu.config.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",

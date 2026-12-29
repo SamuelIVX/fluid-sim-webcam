@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#081123">
+    <title>Fluid Sim Webcam · WebGL2 flow lab</title>
+    <link rel="stylesheet" href="/src/style.css">
+    <script type="module" src="/src/gpuDemo.ts"></script>
+  </head>
+  <body>
+    <main>
+      <header><strong>Fluid Sim Webcam</strong><a href="./">CPU demo ↗</a></header>
+      <section aria-labelledby="title">
+        <div>
+          <small>02 / WebGL2</small>
+          <h1 id="title">Dye jets</h1>
+          <p>Two jets spin the dye in opposite directions. Pause the flow and step through one simulation tick at a time.</p>
+          <div class="controls">
+            <button type="button" id="pause">Pause</button>
+            <button type="button" id="step">Step</button>
+            <button type="button" id="retry" hidden>Retry</button>
+          </div>
+          <noscript>Enable JavaScript to run the simulation.</noscript>
+        </div>
+        <figure>
+          <canvas width="768" height="768" aria-label="Two streams of white dye in a square tank"></canvas>
+          <figcaption><span>256 × 256 · Jacobi × 30</span><span id="tick"></span></figcaption>
+        </figure>
+      </section>
+      <footer><output id="status">Checking WebGL2…</output></footer>
+    </main>
+  </body>
+</html>

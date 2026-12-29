@@ -37,6 +37,7 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+      - run: npm run test:gpu
       - uses: SamuelIVX/workflows/actions/stryker@1773994fe354f1ac215a9e12c7d59903b9d26195 # v1.3.0
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always() && hashFiles('reports/mutation/mutation.json') != ''

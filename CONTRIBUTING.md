@@ -32,3 +32,16 @@ Stryker mutates deterministic production TypeScript, excluding the DOM entry poi
 - On main, CodeQL and the web and Renovate jobs must succeed. Pages checks the separate baseline for the same push SHA before deploying the tested artifact. It checks the live HTML and linked assets afterward. Investigate missing or failed checks before release. To roll back, revert through a PR and publish the newly verified build.
 
 Keep inventory, credentials and settings snapshots outside this repository. Follow the owner review procedure in [Spec 00](docs/specs/active/00-project-foundation.md).
+
+## WebGL2 checks
+
+Run `npm run test:gpu` after Chromium installation for the browser fixtures. Playwright serves test modules locally through Vite on port 4174. Only the two demo pages ship in the production build. Run `npm run test:browser` after building to check both pages and their transfer budgets.
+
+On the reference Mac with Chrome installed, run the following separately to keep readbacks out of the timing run except for the one-pixel completion check.
+
+```sh
+GPU_HARDWARE=1 npm run test:gpu
+GPU_HARDWARE=1 GPU_SOAK=1 npm run test:gpu -- -g gpuSoak
+```
+
+Use the reported renderer to distinguish Metal from SwiftShader. Keep hardware timing outside CI. Stryker covers the deterministic pass schedule in `src/gpu/steps.ts`. Browser tests cover GPU resources, shaders and DOM wiring.
