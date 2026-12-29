@@ -42,7 +42,11 @@ The graph shows the prerequisite chains. Each spec lists its direct imports.
 | v1.1 | 07 | Optional mode interface verified with a fixture |
 | v1.2–1.4 | 08–10 | Optional chemical, trail and branching simulations |
 
-Allow roughly 8–10 weeks part-time for 01–06 plus one week for evidence. Revisit this estimate after the three experiments in 00. Optional modes never gate v1. Defer vorticity confinement, shader caching, alternative pressure solvers and registry restructuring until there is a measured need. A later independent Rust reference could reuse the fixtures for native benchmarking. WASM, a language rewrite and cloud storage are outside v1.
+Allow roughly 8–10 weeks part-time for 01–06 plus one week for evidence. Revisit this estimate after the three experiments in 00. Optional modes never gate v1. Defer vorticity confinement, shader caching, alternative pressure solvers and registry restructuring until there is a measured need. A later independent Rust reference could reuse the fixtures for native benchmarking. MediaPipe tracking uses WASM in v1. A WASM build of the Rust solver, a language rewrite and cloud storage are outside v1.
+
+## Repository onboarding
+
+[Spec 00](docs/specs/active/00-project-foundation.md) covers private enrollment, pinned shared workflows, hosted verification and a separate settings review. Verify the required checks on GitHub before enforcing branch protection. This specification PR leaves live settings and workflow installation for onboarding.
 
 ## Reference configurations
 
@@ -57,7 +61,7 @@ Laptop configuration checked locally. Desktop details are provisional. Verify th
 
 | Contract | Owner | Consumers | Stability |
 | --- | --- | --- | --- |
-| Build, CI, asset budgets and experiments | 00 | 01–11 | Browser correctness in CI, device timings locally |
+| Build, shared CI adoption, repository settings, asset budgets and experiments | 00 | 01–11 | Browser correctness in CI, device timings locally |
 | Live tick policy | 01 | 05, 06 | 60 ticks/s, bounded live catch-up only |
 | makeGrid(N), SolverParams, snapshots | 01 | 02, 11 | Per-instance grid, fixed tick and shared units |
 | GridConfig, Splat, GpuFluidSolver, Fbo, DoubleFbo | 02 | 05–11 | Independent grid and canvas sizes. 07 re-exports GridConfig |

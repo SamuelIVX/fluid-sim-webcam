@@ -24,13 +24,17 @@ Local and CI checks use the same pinned toolchain and lockfile. Hardware results
 2. WHEN a change enters CI, THE SYSTEM SHALL run shared safeguards and project checks on the proposed revision.
 3. WHEN the browser suite starts, THE SYSTEM SHALL record renderer and probe actual WebGL2 drawing and readback.
 4. WHEN testable TypeScript logic lands, THE SYSTEM SHALL exercise the phase mutation targets.
-5. WHEN the initial page loads, THE SYSTEM SHALL enforce separate shell and tracking budgets.
+5. WHEN the page loads and again when the user enables tracking, THE SYSTEM SHALL enforce separate shell and tracking budgets.
 6. WHEN a verified default-branch commit deploys, THE SYSTEM SHALL publish its exact build to GitHub Pages.
+7. WHEN adopting shared CI, THE SYSTEM SHALL verify enrollment, caller pins, compatible jobs and hosted results on the intended repository.
+8. WHEN changing repository settings, THE SYSTEM SHALL apply only the reviewed single-repository diff and verify the resulting policy.
 
 ## Failure Modes & Edge Cases
 
 1. WHEN the renderer lacks a required format, THE SYSTEM SHALL report an unsupported run and block parity approval.
 2. WHEN a PR or failed revision requests deployment, THE SYSTEM SHALL leave the previous site intact.
+3. WHEN identity, permissions, eligibility or the saved settings baseline changes, THE SYSTEM SHALL block the affected operation and require a fresh plan.
+4. WHEN an expected CI job is missing, skipped or failing, THE SYSTEM SHALL withhold adoption approval and preserve existing protections.
 
 ## Acceptance Criteria
 
@@ -38,10 +42,14 @@ Local and CI checks use the same pinned toolchain and lockfile. Hardware results
 - **R2** — A type error, a Biome violation and a failed unit assertion each block publication.
 - **R3** — A known texel survives a headless Chromium draw and readback with the reported renderer.
 - **R4** — The report lists killed and surviving mutants by module, with a regression test or justification for every survivor.
-- **R5** — Before camera opt-in, no model or inference assets transfer and the shell stays within budget.
+- **R5** — On a cold cache, the shell transfers ≤500 KiB and no tracking assets before opt-in. After opt-in, the model, WASM and tracking code together transfer ≤25 MiB through detector readiness. Test each limit exactly and one byte over, independently.
 - **R6** — The project URL and referenced assets return HTTP 200 and the page initializes under its repository subpath.
+- **R7** — Installer verification and actionlint pass. On the PR head and merged main revision the expected jobs for each event succeed with the recorded names and app IDs. The main caller matches the reviewed pin and the drift report is clean.
+- **R8** — A post-change audit matches the approved fields and preserves unrelated settings. Record the before/after diff privately and verify required checks against actual hosted results.
 - **F1** — A masked required capability cannot produce a green comparison.
 - **F2** — Deployment runs only for the verified main SHA.
+- **F3** — A wrong numeric ID, concurrent edit or deletion request with an open PR produces no settings write.
+- **F4** — A missing or renamed required job prevents rollout without relaxing the existing gate.
 
 ## Design
 
@@ -51,9 +59,22 @@ Pin an exact Node patch version in .nvmrc and have CI read that file. Pin npm in
 
 Use npm ci, npm run dev, npm run typecheck (tsc --noEmit), npm run lint (Biome check), npm run format (Biome write), npm test (Vitest), npm run test:browser (Playwright), npm run test:mutation (Stryker) and npm run build (Vite). Install the pinned Playwright Chromium build before browser tests. Limit Stryker to deterministic TypeScript logic including CPU math, tracking transforms, scheduling and serialization. Exercise GLSL through parity fixtures. Activate mutation checks with the first eligible module.
 
-Adopt the SamuelIVX/workflows baseline for secrets, actionlint and immutable references. Pin reviewed workflows by full SHA. Run project checks on PRs and main. Use software WebGL2 in an isolated CI browser and log capabilities. Require a supported browser run for parity if CI lacks the necessary draw targets. Keep timing tests on physical devices. Serve Vite under /fluid-sim-webcam/ and publish only the successful main artifact.
+Use software WebGL2 in an isolated CI browser and log capabilities. Require a supported browser run for parity if CI lacks the necessary draw targets. Keep timing tests on physical devices. Serve Vite under /fluid-sim-webcam/ and publish only the successful main artifact.
 
-Provisional transfer limits on a cold cache are 500 KiB compressed for initial HTML, JS and CSS combined and 25 MiB for deferred model, WASM and tracking code. Count same-origin assets too. Test the shell independently of the camera download.
+Provisional transfer limits on a cold cache are 500 KiB compressed for initial HTML, JS and CSS combined and 25 MiB for deferred model, WASM and tracking code. Measure compressed response body bytes across all origins. Sum deferred requests separately from the shell, including worker imports and retries. Use controlled responses for the boundary tests in 00. Repeat with the real tracking bundle in 03 and fail if readiness or byte accounting is incomplete.
+
+### Shared CI adoption
+
+1. Verify authorship, exact owner/name, repository ID, admin access, public visibility and main branch. Exclude forks, mirrors and archives. Enroll only this approved repository through private inventory review. Synchronize the local audit inventory, digest and identity tests privately. Keep inventories, credentials and settings snapshots out of the public repository. Review any reporting app access separately.
+2. From a clean branch based on current main, record existing triggers, permissions, jobs, required checks, artifacts and deployment gates. Use the reviewed SamuelIVX/workflows release (initial reference v1.3.0, `1773994fe354f1ac215a9e12c7d59903b9d26195`). Run the installer’s `plan`, inspect the diff, then `install --apply` with the same profile, `verify` and `actionlint`. Pin callers to the full reviewed SHA with a version comment.
+3. Install baseline Gitleaks, actionlint and immutable-reference validation. Use shared Node checks only when runtime pins, root lockfile and script contracts match. Otherwise run project checks locally in the consumer workflow. Evaluate shared CodeQL, dependency review, Renovate validation and Stryker jobs against their prerequisites. Keep WebGL2 and Playwright tests, mutation thresholds and Pages publication under project control. Use read-only PR permissions without deployment credentials.
+4. Verify checks on the exact PR and main commits before marking adoption complete. Review shared pin updates separately in Renovate. Run installer drift checks after updates and periodically. Preview updates or rollback, repeat verification and revert the adoption commit if the first installation breaks existing checks.
+
+### Repository settings
+
+Run `repoctl.py audit` and `plan` for this repository only. Save prior state and review the diff with the owner before applying. Recheck state immediately before writes. Stop on concurrent edits, verify afterward with audit and drift, and use a separately reviewed restore plan for mismatches.
+
+Target a concise description, squash-only merging and a homepage once the deployed URL is verified. Plan automatic branch deletion separately when no PRs are open and only one branch remains. Manage main protection, required status checks and dependency auto-merge outside repoctl. Review these changes separately after stable check names and app IDs are verified. Require green checks for eligible Renovate updates and manual review of shared workflow pins.
 
 ### Early experiments
 
@@ -76,10 +97,14 @@ The owning phases run these experiments as soon as the named paths exist. Record
 - `mutationReport` (R4)
 - `assetBudget` (R5)
 - `pagesSmoke` (R6)
+- `sharedCiAdoption` (R7)
+- `repositorySettingsAudit` (R8)
 - `unsupportedRenderer` (F1)
 - `deployGuard` (F2)
+- `staleSettingsPlan` (F3)
+- `missingHostedCheck` (F4)
 
-Mutants to kill — disable strict checks, eagerly load the detector, treat missing GPU support as a pass, deploy a PR.
+Mutants to kill — disable strict checks, eagerly load the detector, treat missing GPU support as a pass, deploy a PR, skip deferred bytes, trust a stale plan, accept missing jobs.
 
 ## Constraints
 

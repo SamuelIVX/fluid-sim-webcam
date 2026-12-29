@@ -51,6 +51,7 @@ Acceptance occurs at tick assignment. Each accepted sample contributes to exactl
 2. WHEN a radius is nonpositive or decay lies outside [0.98,1], THE SYSTEM SHALL reject the change and retain the prior settings.
 3. WHEN the app suspends or drops overdue intervals, THE SYSTEM SHALL discard stale pending motion and start a new stroke.
 4. WHEN graphics become unavailable, THE SYSTEM SHALL pause the clock and offer a visible recovery path.
+5. WHEN a segment needs more than 512 centers or its computed count is nonfinite, THE SYSTEM SHALL reject it before allocation or drawing and break the stroke.
 
 ## Acceptance Criteria
 
@@ -67,6 +68,7 @@ Acceptance occurs at tick assignment. Each accepted sample contributes to exactl
 - **F2** — Both decay endpoints work and invalid settings leave state unchanged.
 - **F3** — No connecting line, velocity spike or replay-only tick follows a 30 s pause.
 - **F4** — A restored canvas starts cleanly with zero pending motion and no duplicate render loop.
+- **F5** — At N=128 and distance 64, radius 0.125 cells produces exactly 512 centers. Distance 64.125 at that radius requires 513 and fails. A 64-cell segment with radiusFrac=1e−9 fails without emitting any splats. Repeat at 4× scale with all cell distances scaled.
 
 ## Design
 
@@ -74,7 +76,9 @@ FluidApp drains samples by session-relative time into half-open tick intervals [
 
 Start with pointer input and keep it selectable during camera initialization or degraded tracking. Switch sources through 04. Use 01 LiveClock. Assign samples only to executed ticks. On discarded intervals flush unassigned samples, reset motion history and notify 06 of the stroke break. Preserve already executed ticks. On graphics loss suspend, notify recording, then rebuild through 02 before restarting.
 
-For distance d in cells and radius r, use m=max(1,ceil(d/r)) centers at fractions j/m for j=1…m, each with 1/m of the capped impulse and dye. For strokeStart use the current point alone. Clear the previous point on inactivity or reset. Use the same conversion during replay. A perceptually ordered ramp increases relative luminance with speed and can also vary hue. Retain fixed color mode.
+For strokeStart use the current point alone. Otherwise compute `m=max(1,ceil(d/r))` from distance d and positive finite radius r in cells. Check the count before creating any array or issuing a draw. Never clamp an excessive count, which would violate spacing. Live rejection reports the limit, skips the sample before tick assignment and flags the next active sample as strokeStart. Replay preflight rejects an invalid recording under the same limit (06).
+
+Place m centers at fractions j/m for j=1…m, each with 1/m of the capped impulse and dye. Clear the previous point on inactivity or reset. Use the same conversion during replay. A perceptually ordered ramp increases relative luminance with speed and can also vary hue. Retain fixed color mode.
 
 ## Current State
 
@@ -96,8 +100,9 @@ For distance d in cells and radius r, use m=max(1,ceil(d/r)) centers at fraction
 - `invalidSettings` (F2)
 - `pauseStroke` (F3)
 - `recoverApp` (F4)
+- `subdivisionLimit` (F5)
 
-Mutants to kill — omit radius squaring, double-consume a boundary sample, decay velocity, bridge a source switch, inject full strength per subdivision.
+Mutants to kill — omit radius squaring, double-consume a boundary sample, decay velocity, bridge a source switch, inject full strength per subdivision, reject exactly 512, clamp excessive counts.
 
 ## Constraints
 

@@ -56,11 +56,11 @@ All panels refer to the same tick. Timings include completed work and exclude di
 - **R5** — 20 ms versus 5 ms yields 4× with machine details.
 - **R6** — Decoded dimensions exceed live dimensions and duration matches capture.
 - **R7** — Each panel, table and video has a working link and spec reference.
-- **R8** — All 360 normalized events match across CPU and GPU with the same source ID, seed and warmup boundary.
+- **R8** — At each grid size both backends independently match all 360 canonical events and each other. Changing the x increment from 7 to 8 on both backends must fail at tick 1.
 - **R9** — Each reference run distinguishes solver-only, display and live tracking costs and reports the physical response target separately.
 - **F1** — A zero duration produces no ratio and masked devices carry browser details.
 - **F2** — A missing frame blocks a complete report.
-- **F3** — Missing seed, revision, device or input reference prevents publication of a speedup.
+- **F3** — Reject missing revision, device or source identity. A seeded generator without its seed fails. A fixed fixture with a versioned reference and matching digest qualifies without a seed. A missing or mismatched digest fails.
 
 ## Design
 
@@ -72,7 +72,9 @@ runPerfSweep uses 64, 128, 256, 512 and 1024 square interiors. Run identical nor
 
 Set inputSource to {kind: seeded-impulse-stream, version: 1, seed: 17}. Reset fields and generator before each size and backend. For k=0…359 set x=((17+7k) mod 64 + 0.5)/64 and y=((17+11k) mod 64 + 0.5)/64. At zero-based cell (floor(Nx),floor(Ny)) apply one impulse of (N/128, N/256) cells/s and unit scalar dye (red on GPU). Precompute inputs outside timing. Use README parity parameters except grid size and this workload. Warm up ticks 0–59, then measure 60–359 without resetting. The first normalized point is (17.5/64,17.5/64). Link the versioned generator, revision and exact settings separately from the demo recording.
 
-Supplement with labeled runs from rest, a single central impulse, a circular stroke, alternating fast swipes, a consented recorded session, the 01 stress run, active tracking and 06 offline replay. Publish the tick-indexed fixture or a generator and seed for each comparison. Record input digests and never combine different workloads in one ratio.
+The test must not call the production generator for its expected values. Start integer residues at (17,17), add (7,11) modulo 64 after each event and independently derive centers, cell indices, impulse, dye and warmup flag. Check each backend against this sequence before comparing them. At tick 1 the expected center is (24.5/64,28.5/64).
+
+Supplement with labeled runs from rest, a single central impulse, a circular stroke, alternating fast swipes, a consented recorded session, the 01 stress run, active tracking and 06 offline replay. For generated inputs publish the generator ID, version and seed. For fixed tick-indexed inputs publish the fixture reference, version and digest. Verify input digests and compare only like workloads. A fixed recording may contain a simulation seed for replay, independent of the benchmark source metadata.
 
 ### Measurement boundaries
 
@@ -100,7 +102,7 @@ For 05 use the README laptop and compare both inference paths. Report software c
 - `missingArtifact` (F2)
 - `unidentifiedRun` (F3)
 
-Mutants to kill — invert speedup, omit slow rows, compare different ticks, time submission alone, reset after warmup, alter one seed, substitute submission for physical latency.
+Mutants to kill — invert speedup, omit slow rows, compare different ticks, time submission alone, reset after warmup, alter one seed, mutate both generators identically, require a generator seed for a fixed fixture, substitute submission for physical latency.
 
 ## Constraints
 
