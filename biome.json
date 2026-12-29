@@ -1,0 +1,18 @@
+{
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": [
+      "**",
+      "!!**/package-lock.json",
+      "!!**/*.md",
+      "!!.github/workflows/shared-baseline.yml"
+    ]
+  },
+  "formatter": { "enabled": true, "indentStyle": "space" },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "suspicious": { "noExplicitAny": "error" }
+    }
+  }
+}

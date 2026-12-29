@@ -1,0 +1,67 @@
+/* A static ink-colored background keeps the capability page usable without WebGL. */
+:root {
+  color-scheme: dark;
+  --ink: #091519;
+  --highlight: #90f2db;
+  font-family: system-ui, sans-serif;
+  background: var(--ink);
+  color: #edf9f6;
+}
+body {
+  margin: 0;
+  background: radial-gradient(ellipse at 100% 36%, #175454, transparent 58%);
+}
+main {
+  width: min(89%, 64rem);
+  margin: auto;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 100svh;
+}
+header,
+footer {
+  padding-block: 1.7rem;
+  font:
+    0.9rem ui-monospace,
+    monospace;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  border-bottom: 1px solid #416262;
+}
+span,
+a {
+  color: var(--highlight);
+}
+section {
+  align-self: center;
+  padding-block: 3rem;
+}
+h1 {
+  font-size: clamp(2rem, 7vw, 5rem);
+  letter-spacing: -0.05em;
+  margin: 0;
+}
+p {
+  max-width: 44ch;
+  font-size: 1.125rem;
+  line-height: 1.65;
+  color: #c3d9d7;
+}
+output {
+  display: block;
+  margin-top: 2rem;
+  font-weight: 600;
+  border-left: 3px solid var(--highlight);
+  padding-left: 1rem;
+}
+a {
+  text-underline-offset: 0.3em;
+}
+a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 6px;
+}

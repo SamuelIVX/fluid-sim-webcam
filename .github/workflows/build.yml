@@ -1,0 +1,78 @@
+# Run consumer checks against the exact runtime used by contributors.
+name: Build
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Verify runtime pins
+        run: |
+          test "$(node -p process.versions.node)" = "$(cat .nvmrc)"
+          test "npm@$(npm --version)" = "$(node -p 'require("./package.json").packageManager')"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - uses: SamuelIVX/workflows/actions/stryker@1773994fe354f1ac215a9e12c7d59903b9d26195 # v1.3.0
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always() && hashFiles('reports/mutation/mutation.json') != ''
+        with:
+          name: mutation-report
+          path: reports/mutation/
+          retention-days: 7
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          path: dist
+  renovate:
+    uses: SamuelIVX/workflows/.github/workflows/validate-renovate.yml@1773994fe354f1ac215a9e12c7d59903b9d26195 # v1.3.0
+  dependencies:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: never
+  codeql:
+    if: github.event_name == 'push'
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    uses: SamuelIVX/workflows/.github/workflows/codeql.yml@1773994fe354f1ac215a9e12c7d59903b9d26195 # v1.3.0
+    with:
+      language: javascript-typescript
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [web, renovate, codeql]
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
