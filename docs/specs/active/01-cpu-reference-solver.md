@@ -1,0 +1,102 @@
+# Spec: CPU reference solver
+
+## Objective
+
+Build an inspectable TypeScript solver and mouse demo. Use the same solver instance model for parity tests and benchmarks.
+
+## Scope
+
+- Package / Module: `fluid-sim-webcam` / `src/cpu/`
+- Modifies (creates):
+  - `src/cpu/FluidGridCPU.ts` — grid state + typed-array buffers
+  - `src/cpu/solver.ts` — `velStep`, `densStep`, `advect`, `diffuse`, `project`, `addSource`, `setBnd`, `lerp2`
+  - `src/cpu/cpuDemo.ts` — mouse-driven demo harness + `putImageData` field renderer with debug-view toggles
+  - `src/common/params.ts` — `SolverParams` (shared later with GPU)
+  - `test/cpu/solver.test.ts` — unit tests
+- Off-limits:
+  - `src/gpu/**` — owned by `02-gpu-webgl2-port.md`; this spec writes no WebGL.
+  - `src/tracking/**` — owned by `03-webcam-hand-tracking.md`; input here is mouse only.
+  - `src/common/oneEuro.ts`, transform code — owned by `04-input-smoothing-coordinate-transform.md`.
+
+## Non-Goals
+
+GPU work, camera input, vorticity confinement and interactive grid resizing are outside this phase.
+
+## Invariants
+
+Every grid owns its dimensions and scratch buffers. One tick advances 1/60 second. Velocity uses cells per second throughout.
+
+## Requirements
+
+1. WHEN a grid is created, THE SYSTEM SHALL allocate independent bordered fields.
+2. WHEN a field advects, THE SYSTEM SHALL interpolate the clamped source.
+3. WHEN diffusion runs, THE SYSTEM SHALL preserve source values at zero rate and solve positive rates.
+4. WHEN a solve runs, THE SYSTEM SHALL use the selected relaxation method and sweep count.
+5. WHEN velocity projects, THE SYSTEM SHALL reduce peak divergence on the shared perturbation.
+6. WHEN a boundary updates, THE SYSTEM SHALL reflect normal velocity and copy other components.
+7. WHEN render cadence varies, THE SYSTEM SHALL consume whole fixed ticks and retain the remainder.
+8. WHEN a mouse drag ends, THE SYSTEM SHALL continue evolving the injected dye and velocity.
+9. WHEN the view changes, THE SYSTEM SHALL show speed, divergence before and after, pressure or dye.
+
+## Failure Modes & Edge Cases
+
+1. WHEN N is zero, fractional or unallocatable, THE SYSTEM SHALL reject creation without replacing an existing grid.
+2. WHEN a parameter is nonfinite or iterations are below one, THE SYSTEM SHALL reject before stepping.
+
+## Acceptance Criteria
+
+- **R1** — 64 and 128 grids coexist with unique indices covering (N+2)² cells each.
+- **R2** — A 60 cells/s flow shifts an interior pulse one cell per tick and fractional samples stay within neighbor extrema.
+- **R3** — A zero-rate copy overwrites stale scratch and a positive rate spreads an impulse symmetrically under Jacobi.
+- **R4** — Jacobi 30 and in-place Gauss–Seidel 20 follow independent first-sweep fixtures and exact sweep counts.
+- **R5** — After 40 Jacobi sweeps max absolute divergence is at most 0.001/s and smaller than before.
+- **R6** — All four edges and every averaged corner match hand-calculated values.
+- **R7** — Equal tick inputs at 30 and 60 Hz produce identical field bytes and zero-flow advection preserves dye mass.
+- **R8** — A curved drag produces nonzero dye and curl after 30 ticks.
+- **R9** — All five views render finite source values for the selected tick.
+- **F1** — The original grid remains usable.
+- **F2** — Field bytes remain unchanged.
+
+## Design
+
+Use makeGrid(N = 128) with positive integer N, stride N+2 and index i + stride*j. Store u, v, scalar dye, scratch, pressure and diagnostic snapshots in Float32Array buffers. JavaScript arithmetic uses Number and each field store rounds to float32. Clear consumed source buffers before reuse. Use separate scratch for Jacobi.
+
+SolverParams carries dt, visc, diff, solver, iters and dye dissipation. Apply the README operator order. Backtrace interior center (i,j) to (i−dt·u,j−dt·v), clamp each axis to [0.5,N+0.5] and interpolate four neighbors. For implicit diffusion use a=rate·dt·N² and (source+a·sumNeighbors)/(1+4a), starting from source. Zero rate still copies to the destination. Apply setBnd after every sweep and each field update. At a wall negate the normal velocity and copy tangential velocity and scalars into ghost cells. Average adjacent ghost values at corners.
+
+Use the README projection equations. When captureFields is requested before a tick, retain independent copies until the caller releases them. Copy divergence immediately before the second projection, its pressure, and recomputed divergence and speed immediately afterward. Keep diagnostics out of timed runs. Convert mouse drag deltas to grid velocity impulses and inject scalar dye. Use putImageData for selectable heatmaps.
+
+## Current State
+
+- [verified] The [project plan](../../../README.md) assigns this phase to spec 01. This revision contains specifications only.
+- [unverified] Measure mouse responsiveness at 128² and confirm the residual on the specified fixture.
+
+## Tests
+
+- `independentGridLayouts` (R1)
+- `advectOneCellAndBound` (R2)
+- `diffusionCopiesAndSpreads` (R3)
+- `solverSelection` (R4)
+- `projectionResidual` (R5)
+- `ghostCells` (R6)
+- `fixedTicks` (R7)
+- `dragPlume` (R8)
+- `inspectFields` (R9)
+- `badGrid` (F1)
+- `badStep` (F2)
+
+Mutants to kill — omit the zero-rate copy, multiply velocity by N, swap ghost signs, reuse a consumed impulse.
+
+## Constraints
+
+- Dependencies: Independent starting phase.
+- Backward compatibility: 02 and 11 share makeGrid(N), SolverParams, velStep, densStep and diagnostic snapshots.
+- Oracle Contract: [Differential Oracle Contract](../../../README.md#differential-oracle-contract).
+
+## Context
+
+- Jos Stam, "Stable Fluids" (SIGGRAPH 1999) — the semi-Lagrangian advection + projection method
+  and its unconditional stability argument.
+- Jos Stam, "Real-Time Fluid Dynamics for Games" (GDC 2003) — the near-complete C reference
+  (`dens_step`, `vel_step`, `project`, `lin_solve`) this phase ports almost line-for-line.
+- Robert Bridson, *Fluid Simulation for Computer Graphics* — deeper treatment of advection,
+  projection, and boundary conditions when a step is unclear.

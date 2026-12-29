@@ -1,0 +1,108 @@
+# Spec: WebGL2 fluid solver
+
+## Objective
+
+Port the CPU operators to fragment shaders. Compare each operator before comparing complete trajectories.
+
+## Scope
+
+- Package / Module: `fluid-sim-webcam` / `src/gpu/`
+- Modifies (creates):
+  - `src/gpu/gl.ts` — context + capability detection, `Fbo`, `DoubleFbo`, fullscreen-quad blit
+  - `src/gpu/programs.ts` — shader compile/link + uniform helpers
+  - `src/gpu/shaders/*.glsl` — `advect`, `diffuse`, `splat`, `divergence`, `pressureJacobi`, `gradientSubtract`, `display` (+ shared `base.vert`)
+  - `src/gpu/GpuFluidSolver.ts` — the per-frame pass orchestration
+  - `test/gpu/parity.test.ts` — CPU-vs-GPU numerical parity (browser WebGL2 context)
+- Off-limits:
+  - `src/cpu/**` — owned by `01-cpu-reference-solver.md`; treat it as read-only reference.
+  - `src/tracking/**`, `src/common/oneEuro.ts` — owned by `03`/`04`.
+  - Force-splat *semantics from hand input* and dye-color mapping — owned by
+    `05-force-injection-dye-rendering.md`; this spec ships only a generic `splat` shader and a
+    plain dye→grayscale display for parity testing.
+
+## Non-Goals
+
+- No webcam, MediaPipe, one-euro filter, or coordinate-transform chain.
+- No WebGPU.
+- No multiple simulation modes (that is `07`+).
+- No vorticity confinement in v1 (optional follow-up pass; does not affect parity gate).
+
+## Invariants
+
+Each draw samples different textures from its render targets. The two projection stages use the same iteration count.
+
+## Requirements
+
+1. WHEN the solver starts, THE SYSTEM SHALL probe actual render targets and sampling support.
+2. WHEN a pass executes, THE SYSTEM SHALL keep input and output disjoint.
+3. WHEN a tick executes, THE SYSTEM SHALL match the CPU operator order.
+4. WHEN a parity run completes, THE SYSTEM SHALL meet the shared error limits.
+5. WHEN the perturbation projects, THE SYSTEM SHALL reduce divergence.
+6. WHEN a frame displays, THE SYSTEM SHALL bilinearly scale grayscale dye independently of grid size.
+7. WHEN the benchmark runs, THE SYSTEM SHALL sustain 60 fps on integrated graphics.
+8. WHEN diagnostics are enabled, THE SYSTEM SHALL capture both sides of the final projection.
+
+## Failure Modes & Edge Cases
+
+1. WHEN 32-bit pressure is unavailable, THE SYSTEM SHALL use verified 16-bit pressure with one warning or stop if unsupported.
+2. WHEN shader compilation or allocation fails, THE SYSTEM SHALL free partial resources and report the failing stage.
+3. WHEN parity settings differ, THE SYSTEM SHALL refuse comparison.
+
+## Acceptance Criteria
+
+- **R1** — Each chosen format passes a framebuffer probe and manual interpolation matches a four-value fixture.
+- **R2** — Every draw including each relaxation sweep has disjoint sampler and target texture IDs.
+- **R3** — Two projections surround self-advection with 30 Jacobi draws each in parity mode and only zero-rate diffusion may be skipped.
+- **R4** — Both isolated passes and the 60-tick velocity comparison pass the README bounds.
+- **R5** — After 40 sweeps peak absolute divergence is smaller and at most 0.01/s.
+- **R6** — A 256² field on a 1920×1080 canvas matches interpolated reference samples.
+- **R7** — At 512² with 30 sweeps per projection the median completed frame takes ≤16.6 ms over 300 measured frames.
+- **R8** — Four snapshots share one tick ID and survive the next tick unchanged.
+- **F1** — Masked capabilities produce one fallback warning or a visible unsupported state before drawing.
+- **F2** — No live allocation remains from the failed initialization.
+- **F3** — Changing solver, order, grid, timestep or iteration count aborts before scoring.
+
+## Design
+
+GpuFluidSolver owns GridConfig {simN, canvasW, canvasH}, step(dt, splats, params), render(target), resize, captureFields and dispose. A Splat contains gridX, gridY, dx, dy, radius (cells) and RGB color. Use RG16F velocity, RGBA16F dye, R16F divergence and R16F pressure with optional R32F pressure. Check framebuffer completeness for each chosen format. Use manual bilinear interpolation if needed. Implement ghost samples explicitly at the edges.
+
+Use DoubleFbo read/write swaps per draw. Apply the README stages, retaining a fixed source for positive-rate diffusion. Backtrace vUv − dt·velocity/N. Apply decay only to dye. Count individual Jacobi draws separately from logical stages. Honor captureFields requested before a tick by copying divergence before the second pressure solve, pressure after that solve, then speed and recomputed divergence after gradient subtraction. Retain the snapshots until released and release resources on disposal. Use identical precomputed impulse fields for parity, independent of the later hand mapping.
+
+## Current State
+
+- [verified] The [project plan](../../../README.md) assigns this phase to spec 02. This revision contains specifications only.
+- [unverified] Measure texture support, parity tolerances and frame budgets on named hardware.
+
+## Tests
+
+- `probeFormats` (R1)
+- `noFeedback` (R2)
+- `stageTrace` (R3)
+- `cpuGpuParity` (R4)
+- `gpuResidual` (R5)
+- `upsample` (R6)
+- `gpuFrameBudget` (R7)
+- `snapshotLifetime` (R8)
+- `pressureFallback` (F1)
+- `failedInit` (F2)
+- `rejectMismatch` (F3)
+
+Mutants to kill — omit projection two, sample the write texture, apply dye decay to velocity, remove division by N.
+
+## Constraints
+
+- Dependencies: [01-cpu-reference-solver.md](01-cpu-reference-solver.md)
+- Backward compatibility: 05 owns color and interaction. Keep GridConfig, Splat, solver lifecycle and snapshots stable for 05–11.
+- Oracle Contract: [Differential Oracle Contract](../../../README.md#differential-oracle-contract).
+
+## Context
+
+- Mark Harris, "Fast Fluid Dynamics Simulation on the GPU", *GPU Gems* ch. 38 — the canonical
+  GPU port: fields as textures, Jacobi pressure solve in fragment shaders, ping-pong. This
+  phase's blueprint.
+- Jos Stam, "Stable Fluids" (SIGGRAPH 1999) and "Real-Time Fluid Dynamics for Games" (GDC 2003)
+  — the method and step order being reproduced on the GPU.
+- Pavel Dobryakov, "WebGL-Fluid-Simulation" (GitHub) — a production WebGL fluid demo to compare
+  structure and performance against (read to understand, not to copy).
+- WebGL2 specification (Khronos) — float-texture internal formats, `EXT_color_buffer_float`,
+  and filtering extension semantics.
