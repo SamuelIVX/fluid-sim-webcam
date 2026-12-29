@@ -10,7 +10,7 @@ Turn fingertip movement into colored ink. Share the tick scheduler and splat con
 - Modifies (creates):
   - `src/app/SplatController.ts` — `ControlSample` → `Splat[]` (Gaussian, clamped, colored)
   - `src/app/FluidApp.ts` — wires `InputPipeline` → `SplatController` → `GpuFluidSolver.step` → render
-  - `test/app/splatController.test.ts`
+  - `test/app/splatController.test.ts` and `test/browser/interaction.spec.ts` — input, suspension and recovery
 - Modifies (edits):
   - `src/gpu/shaders/splat.glsl` (created by `02`) — enhance the generic `02` splat with Gaussian
     falloff + dye color
@@ -31,36 +31,50 @@ Turn fingertip movement into colored ink. Share the tick scheduler and splat con
 
 ## Invariants
 
-Each accepted sample contributes to exactly one tick. Rendering never consumes a sample twice.
+Acceptance occurs at tick assignment. Each accepted sample contributes to exactly one tick. Rendering never consumes a sample twice.
 
 ## Requirements
 
-1. WHEN a control is active, THE SYSTEM SHALL emit one Gaussian splat at the fingertip.
+1. WHEN a control is active, THE SYSTEM SHALL emit Gaussian splats ending at the fingertip.
 2. WHEN a hand moves, THE SYSTEM SHALL scale velocity by gain and cap magnitude.
-3. WHEN the color scheme changes, THE SYSTEM SHALL map normalized speed to hue or use fixed RGB.
+3. WHEN the color scheme changes, THE SYSTEM SHALL map normalized speed to increasing luminance with optional hue or use fixed RGB.
 4. WHEN dye advances, THE SYSTEM SHALL apply adjustable dissipation once per tick.
 5. WHEN the display renders, THE SYSTEM SHALL upsample RGB bilinearly.
 6. WHEN time accumulates, THE SYSTEM SHALL advance fixed ticks using the shared sample schedule.
+7. WHEN active samples span a fast stroke, THE SYSTEM SHALL subdivide each connected segment without multiplying the total injected impulse or color.
+8. WHEN the app opens or tracking becomes unavailable, THE SYSTEM SHALL allow immediate mouse, touch and pen interaction.
+9. WHEN tracking runs alongside rendering, THE SYSTEM SHALL measure combined frame pacing and response against 11.
 
 ## Failure Modes & Edge Cases
 
 1. WHEN a sample is inactive, THE SYSTEM SHALL inject neither dye nor velocity.
 2. WHEN a radius is nonpositive or decay lies outside [0.98,1], THE SYSTEM SHALL reject the change and retain the prior settings.
+3. WHEN the app suspends or drops overdue intervals, THE SYSTEM SHALL discard stale pending motion and start a new stroke.
+4. WHEN graphics become unavailable, THE SYSTEM SHALL pause the clock and offer a visible recovery path.
 
 ## Acceptance Criteria
 
 - **R1** — Center weight is 1 and weight at the default radius of 0.005N is exp(−1).
 - **R2** — A vector above the cap preserves direction and lands at the cap.
-- **R3** — Two fixture speeds yield distinct hues and the same configured fixed color.
+- **R3** — Low, medium and high speeds give strictly increasing luminance on the ramp and identical RGB in fixed mode.
 - **R4** — At rest unit dye reaches 0.995 after one default tick within 0.001 and stays constant at setting 1.
 - **R5** — A four-color fixture produces its mean at center within one display level.
 - **R6** — 30 and 60 Hz render schedules consume the same on-time controls once each and match final fields.
+- **R7** — At N=128 and 512 consecutive centers are at most one radius apart and summed weights equal one within 1e−6.
+- **R8** — A drag produces dye before model load and after denied permission, missing device or slow detection.
+- **R9** — The laptop report includes production worker and experimental main-thread results, missed ticks and physical response measurements.
 - **F1** — Leaving the frame yields an empty splat list.
 - **F2** — Both decay endpoints work and invalid settings leave state unchanged.
+- **F3** — No connecting line, velocity spike or replay-only tick follows a 30 s pause.
+- **F4** — A restored canvas starts cleanly with zero pending motion and no duplicate render loop.
 
 ## Design
 
 FluidApp drains samples by session-relative time into half-open tick intervals [k/60,(k+1)/60), preserving arrival order. Assign a late sample to the next unprocessed tick and record its actual tick. Accumulate elapsed time and retain fractional ticks. SplatController.fromSample uses SplatConfig {forceGain, radiusFrac, maxDelta, colorScheme, fixedColor}. Express maxDelta and hue speed thresholds in grid widths per second and convert to cells using N. Set radius=radiusFrac·N. Use normalized UV squared distance divided by (radius/N)² in splat.glsl. Inject velocity and RGB into separate fields. Pass dissipation to dye advection and use display.glsl for RGB upsampling.
+
+Start with pointer input and keep it selectable during camera initialization or degraded tracking. Switch sources through 04. Use 01 LiveClock. Assign samples only to executed ticks. On discarded intervals flush unassigned samples, reset motion history and notify 06 of the stroke break. Preserve already executed ticks. On graphics loss suspend, notify recording, then rebuild through 02 before restarting.
+
+For distance d in cells and radius r, use m=max(1,ceil(d/r)) centers at fractions j/m for j=1…m, each with 1/m of the capped impulse and dye. For strokeStart use the current point alone. Clear the previous point on inactivity or reset. Use the same conversion during replay. A perceptually ordered ramp increases relative luminance with speed and can also vary hue. Retain fixed color mode.
 
 ## Current State
 
@@ -75,15 +89,20 @@ FluidApp drains samples by session-relative time into half-open tick intervals [
 - `dyeDecay` (R4)
 - `displayRgb` (R5)
 - `tickAssignment` (R6)
+- `continuousStroke` (R7)
+- `pointerFallback` (R8)
+- `trackingBudget` (R9)
 - `inactiveInput` (F1)
 - `invalidSettings` (F2)
+- `pauseStroke` (F3)
+- `recoverApp` (F4)
 
-Mutants to kill — omit radius squaring, double-consume a boundary sample, decay velocity.
+Mutants to kill — omit radius squaring, double-consume a boundary sample, decay velocity, bridge a source switch, inject full strength per subdivision.
 
 ## Constraints
 
-- Dependencies: [02-gpu-webgl2-port.md](02-gpu-webgl2-port.md), [04-input-smoothing-coordinate-transform.md](04-input-smoothing-coordinate-transform.md)
-- Backward compatibility: 06 and 07 reuse FluidApp scheduling, SplatConfig and fromSample. Keep the solver API owned by 02.
+- Dependencies: [01-cpu-reference-solver.md](01-cpu-reference-solver.md), [02-gpu-webgl2-port.md](02-gpu-webgl2-port.md), [04-input-smoothing-coordinate-transform.md](04-input-smoothing-coordinate-transform.md)
+- Backward compatibility: Expose tick assignments and discontinuities to 06. Both 06 and 07 reuse fluid conversion through the active factory. Keep the solver API owned by 02.
 - Oracle Contract: [Differential Oracle Contract](../../../README.md#differential-oracle-contract).
 
 ## Context

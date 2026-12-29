@@ -41,6 +41,7 @@ Each agent reads the same prior trail. Seeded choices are repeatable within one 
 6. WHEN settings change, THE SYSTEM SHALL apply valid values at the next tick.
 7. WHEN the full swarm runs, THE SYSTEM SHALL sustain 30 fps at 512².
 8. WHEN the host switches, THE SYSTEM SHALL keep capture and export intact and dispose buffers.
+9. WHEN an active pointer replaces camera input, THE SYSTEM SHALL derive steering from the latest active grid position.
 
 ## Failure Modes & Edge Cases
 
@@ -55,14 +56,17 @@ Each agent reads the same prior trail. Seeded choices are repeatable within one 
 - **R4** — An isolated unit impulse spreads and retains total 0.9 within 0.002 away from edges.
 - **R5** — A symmetric swarm shifts toward the point compared with an inactive seeded run.
 - **R6** — Each slider changes its named value and recorded playback restores it.
-- **R7** — Median completed frame time over 300 frames is ≤33.33 ms at one million agents on the named mid-range GPU.
+- **R7** — Median completed frame time over 300 frames is ≤33.33 ms at one million agents on the README desktop reference.
 - **R8** — 07 lifecycle checks include transform feedback objects, count target disposal and seeded replay.
+- **R9** — Equivalent pointer and fingertip positions produce identical steering for a fixed seed.
 - **F1** — Other modes remain selectable.
 - **F2** — No silent reduction qualifies for the full benchmark.
 
 ## Design
 
 Register physarum. Store position and heading in alternating vertex buffers. Compare forward and ±22.5° sensors at nine cells. Turn 45° toward the strongest side, keep heading on a center tie and use seed, tick and agent index for symmetric side ties. Advance one cell and wrap both axes. Bias steering toward the active fingertip. Limit count to 2000000. Clear a separate R32F count target each tick and blend one unit per agent at its new position. Probe the actual additive operation before enabling the mode. Read prior trail and counts in the blur shader, evaluating prior + count·deposit (default 0.5) for each neighbor. Use R32F for both trail textures as well. Only the integer counts require exact accumulation. Blur into the alternate texture with a normalized 3×3 box, mix by diffuse and multiply by decay (default 0.9), then swap. Expose count, sensor angle and distance, turn angle, step size, deposit, diffuse and decay. Report any explicitly selected reduced count.
+
+Require EXT_color_buffer_float and EXT_float_blend plus a successful R32F additive draw and readback. Disable only this mode on failure. Use the README desktop reference for R7. Inactivity removes the steering bias.
 
 ## Current State
 
@@ -79,10 +83,11 @@ Register physarum. Store position and heading in alternating vertex buffers. Com
 - `agentSettings` (R6)
 - `swarmBudget` (R7)
 - `agentLifecycle` (R8)
+- `pointerSteering` (R9)
 - `blendUnsupported` (F1)
 - `countBudget` (F2)
 
-Mutants to kill — overwrite concurrent deposits, reverse turns, remove wrapping, decay twice.
+Mutants to kill — overwrite concurrent deposits, reverse turns, remove wrapping, decay twice, accumulate weighted deposits instead of unit counts.
 
 ## Constraints
 

@@ -39,6 +39,7 @@ Both chemical channels read the same previous state. Only active samples seed V.
 5. WHEN the mode renders, THE SYSTEM SHALL map V through a bilinear color ramp.
 6. WHEN a default preset evolves, THE SYSTEM SHALL keep raw updates finite and bounded.
 7. WHEN the mode switches, THE SYSTEM SHALL reuse host services and free owned resources.
+8. WHEN an ordered pointer stroke reaches the mode, THE SYSTEM SHALL seed V directly from each active control.
 
 ## Failure Modes & Edge Cases
 
@@ -54,12 +55,15 @@ Both chemical channels read the same previous state. Only active samples seed V.
 - **R5** — Center and background samples differ after seeding.
 - **R6** — All raw values remain in [0,1.5] through 10000 steps before display clamping.
 - **R7** — Switch and replay pass the 07 lifecycle checks with zero leftover textures, programs or framebuffers.
+- **R8** — Three active controls in one tick create three seed contributions without pose or dye settings.
 - **F1** — Negative diffusion leaves the old value active.
 - **F2** — A deliberately unstable fixture fails before display clamping.
 
 ## Design
 
 Store U,V in alternating RG16F textures. Initialize (1,0) outside a small central (0.5,0.25) patch. Let L be the four-neighbor sum minus four times center, copying edge values. Compute ΔU=Du·L(U)−UV²+F(1−U) and ΔV=Dv·L(V)+UV²−(F+k)V. Advance both channels together by explicit Euler. Start with four chemical steps of 0.25 per host tick, Du=0.16, Dv=0.08, F=0.037 and k=0.060. Inject a Gaussian V pulse once per active sample before substeps with radius 0.01N and bounded peak. Expose diffusion rates, feed, kill and radius. Register grayscott and reuse the shared display helpers.
+
+Read gridPos from ordered controls and ignore landmarks. Ticks without new active samples add no seeds.
 
 ## Current State
 
@@ -75,10 +79,11 @@ Store U,V in alternating RG16F textures. Initialize (1,0) outside a small centra
 - `chemicalDisplay` (R5)
 - `chemicalStability` (R6)
 - `chemicalLifecycle` (R7)
+- `chemicalPointer` (R8)
 - `invalidRate` (F1)
 - `unstableStep` (F2)
 
-Mutants to kill — flip the reaction sign, read updated U for V, hide instability by clamping.
+Mutants to kill — flip the reaction sign, read updated U for V, hide instability by clamping, seed repeatedly from a cached point.
 
 ## Constraints
 

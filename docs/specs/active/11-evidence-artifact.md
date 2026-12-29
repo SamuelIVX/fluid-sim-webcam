@@ -13,6 +13,7 @@ Document the solver fields and throughput. Publish a reproducible comparison and
   - `src/evidence/contactSheet.ts` — compose the four-buffer panel image
   - `docs/evidence/README.md` — the writeup (embeds images, table, video link)
   - `test/evidence/perfHarness.test.ts`, `test/evidence/fieldVisualizer.test.ts`
+  - `test/evidence/benchmarkInput.test.ts` — workload identity and ordering
 - Off-limits:
   - `src/gpu/GpuFluidSolver.ts`, `src/cpu/solver.ts` — owned by `02`/`01`; the harness reads their
     fields via existing accessors, it does not modify solver internals.
@@ -37,11 +38,14 @@ All panels refer to the same tick. Timings include completed work and exclude di
 5. WHEN both timings qualify, THE SYSTEM SHALL publish CPU ms divided by GPU ms and device identity.
 6. WHEN a clip is published, THE SYSTEM SHALL render the saved input offline.
 7. WHEN the report is assembled, THE SYSTEM SHALL link artifacts to requirements.
+8. WHEN a timing run starts, THE SYSTEM SHALL identify and reproduce the exact workload across grids and backends.
+9. WHEN a combined timing run completes, THE SYSTEM SHALL report median, P95, P99, tick throughput, inference delay and input response.
 
 ## Failure Modes & Edge Cases
 
 1. WHEN timing is invalid or hardware identity is masked, THE SYSTEM SHALL mark unavailable values explicitly.
 2. WHEN an export or snapshot fails, THE SYSTEM SHALL report incomplete evidence.
+3. WHEN the fixture or environment cannot be identified, THE SYSTEM SHALL mark results incomplete and exclude comparisons.
 
 ## Acceptance Criteria
 
@@ -52,14 +56,29 @@ All panels refer to the same tick. Timings include completed work and exclude di
 - **R5** — 20 ms versus 5 ms yields 4× with machine details.
 - **R6** — Decoded dimensions exceed live dimensions and duration matches capture.
 - **R7** — Each panel, table and video has a working link and spec reference.
+- **R8** — All 360 normalized events match across CPU and GPU with the same source ID, seed and warmup boundary.
+- **R9** — Each reference run distinguishes solver-only, display and live tracking costs and reports the physical response target separately.
 - **F1** — A zero duration produces no ratio and masked devices carry browser details.
 - **F2** — A missing frame blocks a complete report.
+- **F3** — Missing seed, revision, device or input reference prevents publication of a speedup.
 
 ## Design
 
 FieldVisualizer requests captureFields from 01 or 02 before the selected tick, reads the retained copies afterward and releases them once the panels are built. It captures speed, divergence before the second projection, pressure and recomputed divergence afterward. Use a common signed scale for both divergence panels.
 
 runPerfSweep uses 64, 128, 256, 512 and 1024 square interiors. Run identical normalized inputs on both solvers with Jacobi 30, 60 warmup ticks then 300 measured ticks per size. Synchronize GPU completion before stopping each timer. Compare solver ticks excluding display. Report end-to-end display timing separately for 02. Record backend, device, browser, precision, sample count and revision. Link the demo fixture and settings in docs/evidence/README.md.
+
+### Canonical input
+
+Set inputSource to {kind: seeded-impulse-stream, version: 1, seed: 17}. Reset fields and generator before each size and backend. For k=0…359 set x=((17+7k) mod 64 + 0.5)/64 and y=((17+11k) mod 64 + 0.5)/64. At zero-based cell (floor(Nx),floor(Ny)) apply one impulse of (N/128, N/256) cells/s and unit scalar dye (red on GPU). Precompute inputs outside timing. Use README parity parameters except grid size and this workload. Warm up ticks 0–59, then measure 60–359 without resetting. The first normalized point is (17.5/64,17.5/64). Link the versioned generator, revision and exact settings separately from the demo recording.
+
+Supplement with labeled runs from rest, a single central impulse, a circular stroke, alternating fast swipes, a consented recorded session, the 01 stress run, active tracking and 06 offline replay. Publish the tick-indexed fixture or a generator and seed for each comparison. Record input digests and never combine different workloads in one ratio.
+
+### Measurement boundaries
+
+Record CPU, GPU, memory, OS, driver, browser build, backing canvas dimensions, grid, texture precision, sweep count and tracking state. Compare completed solver work without readback. Separately run at 512² on a 1920×1080 canvas with and without tracking. After 60 warmup frames collect 300 frame intervals per variant. Report nearest-rank median, P95 and P99, executed ticks per second, discarded ticks and capture-to-result and inference-only times. Keep 02 completed-frame timing distinct from display cadence.
+
+For 05 use the README laptop and compare both inference paths. Report software capture-to-submission timestamps independently of physical latency. Film the hand and screen together at ≥120 fps for 20 isolated swipes. Count frames from first motion to first corresponding visible dye response and divide by capture rate. Report missed responses as failures. Proposed median target is under 100 ms. If external timing is unavailable mark physical latency unverified. For 06 report peak memory, encoded dimensions, frame count and playback duration.
 
 ## Current State
 
@@ -75,10 +94,13 @@ runPerfSweep uses 64, 128, 256, 512 and 1024 square interiors. Run identical nor
 - `speedupRatio` (R5)
 - `offlineDemo` (R6)
 - `evidenceLinks` (R7)
+- `benchmarkInput` (R8)
+- `timingBreakdown` (R9)
 - `invalidMeasurement` (F1)
 - `missingArtifact` (F2)
+- `unidentifiedRun` (F3)
 
-Mutants to kill — invert speedup, omit slow rows, compare different ticks, time submission alone.
+Mutants to kill — invert speedup, omit slow rows, compare different ticks, time submission alone, reset after warmup, alter one seed, substitute submission for physical latency.
 
 ## Constraints
 

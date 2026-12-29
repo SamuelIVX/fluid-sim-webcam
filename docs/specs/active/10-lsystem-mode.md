@@ -39,6 +39,7 @@ Each generation reads the previous string. Angle changes reuse the cached expans
 5. WHEN only angle changes, THE SYSTEM SHALL reinterpret cached symbols.
 6. WHEN geometry renders, THE SYSTEM SHALL draw the computed segments.
 7. WHEN the mode switches, THE SYSTEM SHALL release GPU state and replay recorded poses.
+8. WHEN an active control lacks landmarks, THE SYSTEM SHALL use height for depth while retaining the previous branch angle.
 
 ## Failure Modes & Edge Cases
 
@@ -54,6 +55,7 @@ Each generation reads the previous string. Angle changes reuse the cached expans
 - **R5** — Two angles produce distinct vertices with one expansion.
 - **R6** — A three-segment fixture submits six vertices.
 - **R7** — 07 lifecycle checks pass and replay reproduces the angle and depth sequence.
+- **R8** — An initial pointer uses the minimum angle and a switch from hand to pointer retains the last valid angle while depth follows y.
 - **F1** — Loss after a wide gesture retains its angle despite velocity changes.
 - **F2** — Invalid inputs allocate no new vertex buffer.
 
@@ -62,6 +64,8 @@ Each generation reads the previous string. Angle changes reuse the cached expans
 Register lsystem. Start at X with rules X → F+[[X]-X]-F[-FX]+X and F → FF. The turtle draws F, moves on f, turns on + and -, and pushes and pops position and heading on brackets. Render the vertex buffer as lines. Cache expansion by grammar and depth.
 
 Use the 2D distance between landmarks 4 and 8 divided by N. Normalize and clamp over [0.03,0.40] then interpolate 20–45 degrees. Round the linear interpolation from depth 2 to 6 at clamped fingertip y/N. Expose spread, angle and depth bounds. Preflight symbol and segment counts before expansion. Use the largest requested-or-lower depth within one million symbols and 200000 segments. Record full pose through 06.
+
+Initialize angle to the configured minimum. Read spread only from a complete pose and retain the angle through inactive ticks. A pointer never synthesizes finger spread.
 
 ## Current State
 
@@ -77,10 +81,11 @@ Use the 2D distance between landmarks 4 and 8 divided by N. Normalize and clamp 
 - `reuseExpansion` (R5)
 - `lineOutput` (R6)
 - `plantLifecycle` (R7)
+- `pointerDepth` (R8)
 - `missingPose` (F1)
 - `invalidGrammar` (F2)
 
-Mutants to kill — rewrite newly emitted symbols, swap landmark indices, discard heading on pop, reject exact capacity.
+Mutants to kill — rewrite newly emitted symbols, swap landmark indices, discard heading on pop, reject exact capacity, infer spread from pointer speed.
 
 ## Constraints
 

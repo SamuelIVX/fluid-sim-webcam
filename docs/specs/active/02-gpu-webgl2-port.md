@@ -39,14 +39,16 @@ Each draw samples different textures from its render targets. The two projection
 4. WHEN a parity run completes, THE SYSTEM SHALL meet the shared error limits.
 5. WHEN the perturbation projects, THE SYSTEM SHALL reduce divergence.
 6. WHEN a frame displays, THE SYSTEM SHALL bilinearly scale grayscale dye independently of grid size.
-7. WHEN the benchmark runs, THE SYSTEM SHALL sustain 60 fps on integrated graphics.
+7. WHEN the benchmark runs, THE SYSTEM SHALL sustain 60 fps on the README laptop.
 8. WHEN diagnostics are enabled, THE SYSTEM SHALL capture both sides of the final projection.
+9. WHEN the 01 stress workload runs on the GPU, THE SYSTEM SHALL check intermediate textures and final fields against the shared limits.
 
 ## Failure Modes & Edge Cases
 
 1. WHEN 32-bit pressure is unavailable, THE SYSTEM SHALL use verified 16-bit pressure with one warning or stop if unsupported.
 2. WHEN shader compilation or allocation fails, THE SYSTEM SHALL free partial resources and report the failing stage.
 3. WHEN parity settings differ, THE SYSTEM SHALL refuse comparison.
+4. WHEN the WebGL context is lost, THE SYSTEM SHALL stop submitting draws and notify the owner before rebuilding.
 
 ## Acceptance Criteria
 
@@ -58,15 +60,21 @@ Each draw samples different textures from its render targets. The two projection
 - **R6** — A 256² field on a 1920×1080 canvas matches interpolated reference samples.
 - **R7** — At 512² with 30 sweeps per projection the median completed frame takes ≤16.6 ms over 300 measured frames.
 - **R8** — Four snapshots share one tick ID and survive the next tick unchanged.
+- **R9** — The 10000-tick run records storage formats, extrema and failing stage independently of the 60-tick parity test.
 - **F1** — Masked capabilities produce one fallback warning or a visible unsupported state before drawing.
 - **F2** — No live allocation remains from the failed initialization.
 - **F3** — Changing solver, order, grid, timestep or iteration count aborts before scoring.
+- **F4** — Forced loss and restoration produce fresh programs and buffers, with no stale handles or draws before readiness.
 
 ## Design
 
 GpuFluidSolver owns GridConfig {simN, canvasW, canvasH}, step(dt, splats, params), render(target), resize, captureFields and dispose. A Splat contains gridX, gridY, dx, dy, radius (cells) and RGB color. Use RG16F velocity, RGBA16F dye, R16F divergence and R16F pressure with optional R32F pressure. Check framebuffer completeness for each chosen format. Use manual bilinear interpolation if needed. Implement ghost samples explicitly at the edges.
 
 Use DoubleFbo read/write swaps per draw. Apply the README stages, retaining a fixed source for positive-rate diffusion. Backtrace vUv − dt·velocity/N. Apply decay only to dye. Count individual Jacobi draws separately from logical stages. Honor captureFields requested before a tick by copying divergence before the second pressure solve, pressure after that solve, then speed and recomputed divergence after gradient subtraction. Retain the snapshots until released and release resources on disposal. Use identical precomputed impulse fields for parity, independent of the later hand mapping.
+
+Test advection first as described in 00. Compare half-float and supported higher-precision runs at 1, 30 and 60 cells/s, recording absolute errors by speed. Keep the shared residual fixture separate from these diagnostics. Use the README laptop for the 512² display budget and report the tracking-on workload separately in 11.
+
+Register webglcontextlost and webglcontextrestored at the canvas boundary. Prevent default loss handling to permit restoration, invalidate resource references, and signal suspension. Re-probe formats and rebuild from a fresh grid. If initialization fails, show a retry action and remain stopped. Exercise loss with WEBGL_lose_context.
 
 ## Current State
 
@@ -83,11 +91,13 @@ Use DoubleFbo read/write swaps per draw. Apply the README stages, retaining a fi
 - `upsample` (R6)
 - `gpuFrameBudget` (R7)
 - `snapshotLifetime` (R8)
+- `gpuSoak` (R9)
 - `pressureFallback` (F1)
 - `failedInit` (F2)
 - `rejectMismatch` (F3)
+- `restoreGraphics` (F4)
 
-Mutants to kill — omit projection two, sample the write texture, apply dye decay to velocity, remove division by N.
+Mutants to kill — omit projection two, sample the write texture, apply dye decay to velocity, remove division by N, reuse invalid handles, suppress soak failures.
 
 ## Constraints
 
