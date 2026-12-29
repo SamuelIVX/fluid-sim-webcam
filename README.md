@@ -1,10 +1,19 @@
 # fluid-sim-webcam
 
-Drag a mouse, touch the canvas or move a fingertip in front of a webcam to stir colored ink in a browser. A TypeScript reference solver defines the motion, WebGL2 runs it at interactive resolution and MediaPipe supplies hand positions. Record the controls locally and render the performance again at higher resolution.
+A browser project for stirring virtual ink with hand movement, a mouse, touch or a pen. The current foundation page checks WebGL2 and floating-point color buffer support. The solver and camera controls are planned in phases 01–05.
 
-**Status** — Planning only. The 512² grid at 60 fps is a target. No implementation or measurements ship in this PR.
+## Commands
 
-**Input and privacy goals.** Start with pointer controls. Enable camera access only on request. Process video locally, never save or upload frames, and explain that exported motion files can contain hand landmarks. Verify these claims with network and storage checks before publishing the demo.
+Use Node 24.24.0 and npm 11.21.3.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [the local graphics check](http://localhost:5173/fluid-sim-webcam/). Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build` for the core checks. See [CONTRIBUTING.md](CONTRIBUTING.md) for browser and mutation tests.
+
+The graphics check never opens the camera. Future tracking requires explicit opt-in and local video processing. Motion files may contain hand landmarks.
 
 ## Why this stack
 
@@ -46,7 +55,7 @@ Allow roughly 8–10 weeks part-time for 01–06 plus one week for evidence. Rev
 
 ## Repository onboarding
 
-[Spec 00](docs/specs/active/00-project-foundation.md) covers private enrollment, pinned shared workflows, hosted verification and a separate settings review. Verify the required checks on GitHub before enforcing branch protection. This specification PR leaves live settings and workflow installation for onboarding.
+[Spec 00](docs/specs/active/00-project-foundation.md) covers private enrollment, pinned shared workflows, hosted verification and a separate settings review. Verify the required checks on GitHub before enforcing branch protection. The baseline caller is installer-managed. The project owns its exact Node pin, browser tests and deployment gates.
 
 ## Reference configurations
 

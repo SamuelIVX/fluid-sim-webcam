@@ -7,7 +7,7 @@ Make a clean checkout reproducible before implementing the solver. Define how br
 ## Scope
 
 - Package / Module: fluid-sim-webcam root and CI.
-- Modifies: package.json, package-lock.json, .nvmrc, .gitignore, tsconfig.json, biome.json, vite.config.ts, playwright.config.ts, stryker.config.json, index.html, src/main.ts, test/browser/capabilities.spec.ts, test/assets.test.ts, .github/workflows/{baseline,build,pages}.yml, renovate.json, README.md and CONTRIBUTING.md.
+- Modifies: package.json, package-lock.json, .nvmrc, .gitignore, tsconfig.json, biome.json, vite.config.ts, playwright.config.ts, stryker.config.mjs, index.html, src/main.ts, src/style.css, src/capabilities.ts, test/capabilities.test.ts, .npmrc, test/browser/capabilities.spec.ts, test/assets.test.ts, test/assetBudget.ts, test/browser/transfers.spec.ts, .github/workflows/{shared-baseline,build,pages}.yml, .github/renovate.json, README.md and CONTRIBUTING.md.
 - Off-limits: 01–02 solver modules, 03–04 tracking, 05–06 interaction and recording, 07–10 modes and 11 evidence.
 
 ## Non-Goals
@@ -86,8 +86,10 @@ The owning phases run these experiments as soon as the named paths exist. Record
 
 ## Current State
 
-- [verified] The repository contains planning documents only.
-- [unverified] Check software rendering support, model sizes and installation times in the implementation PR.
+- [verified] Local Chromium with SwiftShader drew and read back RGBA16F (0.25, 0.5, 1, 1). The masked extension test showed the unsupported state. The shared workflow installer verified the baseline against v1.3.0.
+- [verified] The owner approved squash-only merging, automatic branch deletion and Pages via Actions. The settings audit matched the plan.
+- [unverified] Hosted PR and main checks, deployed asset responses and protection rules require follow-up on the corresponding GitHub revisions. Measure actual tracking transfers in 03.
+- [verified] The shared Stryker action imports stryker.config.mjs and shared Renovate validation reads .github/renovate.json. The project build reads .nvmrc directly to enforce the exact npm and Node versions.
 
 ## Tests
 
