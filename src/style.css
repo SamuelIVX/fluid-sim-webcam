@@ -1,67 +1,146 @@
-/* A static ink-colored background keeps the capability page usable without WebGL. */
+/* The tank shares its midnight background with the controls. */
 :root {
   color-scheme: dark;
-  --ink: #091519;
-  --highlight: #90f2db;
+  background: #0e1b30;
+  color: #eef7ff;
   font-family: system-ui, sans-serif;
-  background: var(--ink);
-  color: #edf9f6;
+  --ice: #89e5ff;
+  --line: #39516e;
 }
 body {
   margin: 0;
-  background: radial-gradient(ellipse at 100% 36%, #175454, transparent 58%);
 }
 main {
-  width: min(89%, 64rem);
+  width: min(90%, 72rem);
   margin: auto;
+  min-height: 100svh;
   display: grid;
   grid-template-rows: auto 1fr auto;
-  min-height: 100svh;
+}
+header,
+figcaption,
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  flex-wrap: wrap;
 }
 header,
 footer {
-  padding-block: 1.7rem;
-  font:
-    0.9rem ui-monospace,
-    monospace;
+  padding-block: 1.5rem;
+  font-size: 0.9rem;
 }
 header {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 1rem;
-  border-bottom: 1px solid #416262;
+  border-bottom: 1px solid var(--line);
 }
-span,
-a {
-  color: var(--highlight);
+footer {
+  border-top: 1px solid var(--line);
+  color: #b4c8de;
 }
 section {
-  align-self: center;
-  padding-block: 3rem;
+  display: grid;
+  grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr);
+  gap: 6vw;
+  align-items: center;
+  padding-block: 2rem;
+}
+figure {
+  margin: 0;
+  width: min(100%, 69vh);
+  justify-self: center;
+}
+canvas {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  cursor: crosshair;
+  background: #081123;
+}
+figcaption,
+small {
+  font:
+    0.82rem ui-monospace,
+    monospace;
+  color: var(--ice);
+}
+figcaption {
+  margin-top: 0.8rem;
 }
 h1 {
-  font-size: clamp(2rem, 7vw, 5rem);
-  letter-spacing: -0.05em;
-  margin: 0;
+  font:
+    italic 600 clamp(3.5rem, 7vw, 6rem) / 1.1 Georgia,
+    serif;
+  letter-spacing: -0.055em;
+  margin: 0.14em 0;
 }
 p {
-  max-width: 44ch;
-  font-size: 1.125rem;
-  line-height: 1.65;
-  color: #c3d9d7;
+  color: #c7d9ec;
+  line-height: 1.6;
+  max-width: 36ch;
+  margin: 0 0 2rem;
 }
-output {
-  display: block;
-  margin-top: 2rem;
+label {
   font-weight: 600;
-  border-left: 3px solid var(--highlight);
-  padding-left: 1rem;
+  font-size: 0.9rem;
+}
+select,
+button {
+  background: #192f4b;
+  color: inherit;
+  font: inherit;
+  border: 1px solid #577391;
+  border-radius: 0.6rem;
+  padding: 0.75rem;
+  cursor: pointer;
+}
+select {
+  width: 100%;
+  margin: 0.5rem 0 0.9rem;
+}
+button {
+  flex: 1;
+}
+#pause {
+  color: #081123;
+  background: var(--ice);
+  border-color: var(--ice);
+  font-weight: 650;
+}
+button:hover,
+select:hover {
+  filter: brightness(1.25);
+}
+#scale {
+  font-size: 0.9rem;
+  margin: 1rem 0 0;
 }
 a {
-  text-underline-offset: 0.3em;
+  color: var(--ice);
+  text-underline-offset: 0.25em;
 }
-a:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 6px;
+:focus-visible {
+  outline: 3px solid var(--ice);
+  outline-offset: 4px;
+}
+@media (max-width: 46rem) {
+  section {
+    grid-template-columns: 1fr;
+    gap: 1.2rem;
+    padding-block: 1.2rem;
+  }
+  header,
+  footer {
+    padding-block: 1rem;
+    font-size: 0.8rem;
+  }
+  p {
+    margin-bottom: 1rem;
+    max-width: none;
+  }
+  h1 {
+    font-size: 3rem;
+  }
 }
