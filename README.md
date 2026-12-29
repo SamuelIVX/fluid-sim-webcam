@@ -1,0 +1,84 @@
+# fluid-sim-webcam
+
+Drag a mouse, touch the canvas or move a fingertip in front of a webcam to stir colored ink in a browser. A TypeScript reference solver defines the motion, WebGL2 runs it at interactive resolution and MediaPipe supplies hand positions. Record the controls locally and render the performance again at higher resolution.
+
+**Status** — Planning only. The 512² grid at 60 fps is a target. No implementation or measurements ship in this PR.
+
+**Input and privacy goals.** Start with pointer controls. Enable camera access only on request. Process video locally, never save or upload frames, and explain that exported motion files can contain hand landmarks. Verify these claims with network and storage checks before publishing the demo.
+
+## Why this stack
+
+TypeScript keeps camera, presentation and export in one browser application. WebGL2 and GLSL ES 3.00 put the repeated grid solves on the GPU. Keep the CPU reference independent. Revisit WebGPU only if measured limits justify a compute backend and target devices support it. Any replacement must pass the same numerical fixtures.
+
+## Spec-set index and dependency DAG
+
+- [00 · Project foundation](docs/specs/active/00-project-foundation.md)
+- [01 · CPU reference solver](docs/specs/active/01-cpu-reference-solver.md)
+- [02 · WebGL2 fluid solver](docs/specs/active/02-gpu-webgl2-port.md)
+- [03 · Webcam hand tracking](docs/specs/active/03-webcam-hand-tracking.md)
+- [04 · Input smoothing and coordinate transforms](docs/specs/active/04-input-smoothing-coordinate-transform.md)
+- [05 · Force injection and dye rendering](docs/specs/active/05-force-injection-dye-rendering.md)
+- [06 · Motion recording and offline rendering](docs/specs/active/06-motion-recording-offline-rerender.md)
+- [07 · Shared simulation interface](docs/specs/active/07-simulation-mode-interface.md)
+- [08 · Gray–Scott reaction–diffusion](docs/specs/active/08-gray-scott-mode.md)
+- [09 · Physarum trail networks](docs/specs/active/09-physarum-mode.md)
+- [10 · L-system branching art](docs/specs/active/10-lsystem-mode.md)
+- [11 · Field diagnostics, benchmarks and demonstration](docs/specs/active/11-evidence-artifact.md)
+
+```text
+    ┌→ 01 → 02 ─┐
+00 ─┤           ├→ 05 → 06 ┬→ 11 (v1 evidence)
+    └→ 03 → 04 ─┘          └→ 07 → 08, 09, 10 (independent)
+```
+
+The graph shows the prerequisite chains. Each spec lists its direct imports.
+
+| Release | Phases | Deliverable |
+| --- | --- | --- |
+| v0.0 | 00 | Build and browser test environment, experiment plan |
+| v0.1 | 01–02 | CPU reference and validated GPU solver |
+| v0.2 | 03–05 | Camera, mouse, touch and pen controls |
+| v1.0 | 06, 11 | Replay, export, measured evidence and public demo |
+| v1.1 | 07 | Optional mode interface verified with a fixture |
+| v1.2–1.4 | 08–10 | Optional chemical, trail and branching simulations |
+
+Allow roughly 8–10 weeks part-time for 01–06 plus one week for evidence. Revisit this estimate after the three experiments in 00. Optional modes never gate v1. Defer vorticity confinement, shader caching, alternative pressure solvers and registry restructuring until there is a measured need. A later independent Rust reference could reuse the fixtures for native benchmarking. MediaPipe tracking uses WASM in v1. A WASM build of the Rust solver, a language rewrite and cloud storage are outside v1.
+
+## Repository onboarding
+
+[Spec 00](docs/specs/active/00-project-foundation.md) covers private enrollment, pinned shared workflows, hosted verification and a separate settings review. Verify the required checks on GitHub before enforcing branch protection. This specification PR leaves live settings and workflow installation for onboarding.
+
+## Reference configurations
+
+| Target | Configuration | Measurements |
+| --- | --- | --- |
+| Laptop | Apple M4, 10-core GPU, 16 GiB, macOS 27.3.1, Chrome 159.0.8154.113 | 02 fluid budget, 05 tracking and response, 06 export |
+| Desktop candidate | Ryzen 5 7600X, Radeon RX 6750 XT, 32 GiB, Fedora and Chrome | 09 swarm budget, second run of 02, 05 and 06 |
+
+Laptop configuration checked locally. Desktop details are provisional. Verify the components and record exact OS, driver and browser builds on the desktop before claiming results. Report configuration changes as separate runs. No performance targets have been measured.
+
+## Cross-Spec Seams & Interface Registry
+
+| Contract | Owner | Consumers | Stability |
+| --- | --- | --- | --- |
+| Build, shared CI adoption, repository settings, asset budgets and experiments | 00 | 01–11 | Browser correctness in CI, device timings locally |
+| Live tick policy | 01 | 05, 06 | 60 ticks/s, bounded live catch-up only |
+| makeGrid(N), SolverParams, snapshots | 01 | 02, 11 | Per-instance grid, fixed tick and shared units |
+| GridConfig, Splat, GpuFluidSolver, Fbo, DoubleFbo | 02 | 05–11 | Independent grid and canvas sizes. 07 re-exports GridConfig |
+| Camera, HandFrame | 03 | 04 | Raw image coordinates, stable IDs, monotonic ms |
+| PointerAdapter, InputPipeline, ControlSample | 04 | 05–10 | Seconds, continuous grid coordinates, stroke boundaries and optional full pose |
+| FluidApp, SplatController, SplatConfig | 05 | 06, 07 | Each sample assigned once. Only fluid converts to splats |
+| MotionRecording, OfflineRenderer | 06 | 07–11 | Integer tick rate, ordered events and injected factory |
+| Simulation, SimInput, ModeHost, registry | 07 | 08–10 | Ordered controls and pose without fluid splats |
+| Benchmark report and panels | 11 | Release documentation | Same tick and versioned inputs |
+
+## Differential Oracle Contract
+
+Compare 01 CPU and 02 WebGL2 using identical inputs. Fix N=128, dt=1/60 s, Jacobi 30 per solve, zero viscosity and dye diffusion, dye decay 0.995 and zero initial state. Refuse mismatched settings. CPU fields store float32 after Number arithmetic. GPU textures may round to half precision. Thresholds are acceptance targets.
+
+1. Add velocity impulses, diffuse, project, self-advect, project again. Add dye, diffuse, advect with final velocity and decay once. Use cells/s. Backtrace dt·v cells or dt·v/N in UV. Reflect the normal component at solid walls and copy tangential and scalar values.
+2. With unit cell spacing compute D=(uR−uL+vT−vB)/2. Start pressure at zero for each projection. Update p=(pL+pR+pB+pT−D)/4 with copied scalar edges. Subtract ((pR−pL)/2,(pT−pB)/2) from velocity. Recompute D from the result. For the separate 40-sweep residual test start at rest and set u at one central cell to 0.0025 cells/s. Report peak absolute D before and after. The expected change from 0.00125 to about 0.000757 is a reduction of roughly 39.5%. This small impulse checks the sign and scale. Run the 01 stress fixture separately.
+3. For isolated advection translate an interior dye pulse one cell and half a cell using constant 60 and 30 cells/s horizontal flow. For isolated divergence use a central unit horizontal impulse. Require maximum absolute interior error ≤0.001 against the CPU for each pass.
+4. For the 60-tick trajectory add (1,0.5) cells/s and unit scalar dye at zero-based interior (32+k,64) on ticks k=0…29, then coast. Divide the sum of Euclidean velocity error magnitudes by max(1e−12, sum of CPU velocity magnitudes) across interior cells. Require ≤0.02. Reject nonfinite fields. Report the first failing stage.
+5. For 08 compare one Euler step against a CPU copy of the equations on a 5×5 field with a central seed. Round the reference to the same texture format and require absolute channel error ≤0.0001. For 09 compare one seeded agent step against CPU steering with position and wrapped angle error ≤0.0001 on a 16² grid.
+6. Use the 06 integer tick rate to derive dt. Compare replay hashes only on the same backend, precision, seed, tick stream and quality settings. Across resolutions compare normalized controls, event order and timing. Higher resolution can change the fluid trajectory.
