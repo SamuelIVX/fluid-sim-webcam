@@ -16,6 +16,7 @@ export function drag(
   y: number,
   dx: number,
   dy: number,
+  inkScale = 1,
 ) {
   const cx = Math.round(x),
     cy = Math.round(y);
@@ -25,8 +26,19 @@ export function drag(
       const w = Math.max(0, 1 - ((i - x) ** 2 + (j - y) ** 2) / 9);
       g.du[k] = g.du[k]! + (dx * w) / parity.dt;
       g.dv[k] = g.dv[k]! + (dy * w) / parity.dt;
-      g.ink[k] = g.ink[k]! + w;
+      g.ink[k] = g.ink[k]! + w * inkScale;
     }
+}
+
+// Pointer events sample a path. Stir uses fixed deposits instead.
+export function pointerDrag(
+  g: FluidGridCPU,
+  x: number,
+  y: number,
+  dx: number,
+  dy: number,
+) {
+  drag(g, x, y, dx, dy, Math.hypot(dx, dy));
 }
 
 const gain = { dye: 1, speed: 0.02, before: 0.3, after: 0.3, pressure: 0.05 };

@@ -1,7 +1,7 @@
 // Wire the mouse-only CPU demo independently of WebGL support.
 import { type GraphicsStatus, graphicsStatus } from "./capabilities";
 import { LiveClock } from "./common/LiveClock";
-import { demoParams, drag, paint } from "./cpu/cpuDemo";
+import { demoParams, drag, paint, pointerDrag } from "./cpu/cpuDemo";
 import { makeGrid } from "./cpu/FluidGridCPU";
 import { captureFields, type Snapshot, step } from "./cpu/solver";
 
@@ -92,7 +92,7 @@ canvas.onpointermove = (e) => {
     return;
   }
   const { x, y } = point(e);
-  drag(grid, x, y, x - previous.x, y - previous.y);
+  pointerDrag(grid, x, y, x - previous.x, y - previous.y);
   previous = { x, y };
 };
 canvas.onlostpointercapture = () => {

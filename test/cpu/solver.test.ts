@@ -3,7 +3,7 @@
 import { expect, test } from "vitest";
 import { LiveClock } from "../../src/common/LiveClock";
 import { parity } from "../../src/common/params";
-import { demoParams, drag, paint } from "../../src/cpu/cpuDemo";
+import { demoParams, drag, paint, pointerDrag } from "../../src/cpu/cpuDemo";
 import { makeGrid } from "../../src/cpu/FluidGridCPU";
 import {
   addSource,
@@ -14,6 +14,7 @@ import {
   project,
   setBnd,
   step,
+  velStep,
 } from "../../src/cpu/solver";
 
 test("independentGridLayouts", () => {
@@ -297,4 +298,36 @@ test("one sweep reflects projected corner velocity and consumes both components"
   expect(g.v[23]).toBe(-g.v[18]!);
   expect(g.dye.every((n) => n === 0)).toBe(true);
   expect([g.du[18], g.dv[18], g.ink[18]]).toEqual([0, 0, 0]);
+});
+
+test("pointer ink follows grid distance even for sparse or stationary events", () => {
+  function ink(parts: number, dx: number, dy: number) {
+    const g = makeGrid(24);
+    for (let i = 1; i <= parts; i++)
+      pointerDrag(g, 5 + i * dx, 5 + i * dy, dx, dy);
+    return g.ink.reduce((sum, x) => sum + x, 0);
+  }
+  expect(ink(2, 0, 0)).toBe(0);
+  const unit = ink(1, 1, 0);
+  expect(unit).toBeGreaterThan(0);
+  expect(ink(1, 6, 8)).toBeCloseTo(10 * unit, 4);
+  expect(ink(2, 3, 4)).toBeCloseTo(10 * unit, 4);
+  expect(ink(1, 0, -1)).toBeCloseTo(unit, 4);
+});
+
+test("reject overflowing diffusion before consuming any input", () => {
+  const g = makeGrid(8);
+  g.du[44] = 2;
+  g.ink[44] = 1;
+  const original = JSON.stringify(g);
+  for (const rate of [6e307, Number.MAX_VALUE]) {
+    for (const run of [velStep, densStep, step]) {
+      for (const invalid of [{ diff: rate }, { visc: rate }]) {
+        expect(() => run(g, { ...parity, ...invalid })).toThrow(RangeError);
+        expect(JSON.stringify(g)).toBe(original);
+      }
+    }
+  }
+  // The same rate still gives a finite denominator on a smaller grid.
+  step(makeGrid(4), { ...parity, visc: 6e307, diff: 6e307 });
 });

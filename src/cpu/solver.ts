@@ -1,6 +1,10 @@
 // biome-ignore-all lint/style/noNonNullAssertion: stencil indices are bounded by the grid and its ghost cells.
 // Bordered Float32 fields. Impulses are already integrated over a tick.
-import { type SolverParams, validate } from "../common/params";
+import {
+  diffusionCoefficient,
+  type SolverParams,
+  validate,
+} from "../common/params";
 import type { FluidGridCPU as Grid } from "./FluidGridCPU";
 
 type Field = Float32Array;
@@ -94,10 +98,10 @@ export function diffuse(
   rate: number,
   p: SolverParams,
 ) {
+  const a = diffusionCoefficient(rate, p.dt, g.N);
   out.set(source);
   setBnd(g, b, out);
   if (rate === 0) return;
-  const a = rate * p.dt * g.N ** 2;
   solve(g, b, out, source, p, a, 1 + 4 * a, 1);
 }
 
@@ -127,7 +131,7 @@ export function project(g: Grid, u: Field, v: Field, p: SolverParams) {
 }
 
 export function velStep(g: Grid, p: SolverParams) {
-  validate(p);
+  validate(p, g.N);
   const { u, v, u0, v0, du, dv } = g;
   addSource(g, "u", u, du);
   addSource(g, "v", v, dv);
@@ -140,7 +144,7 @@ export function velStep(g: Grid, p: SolverParams) {
 }
 
 export function densStep(g: Grid, p: SolverParams) {
-  validate(p);
+  validate(p, g.N);
   const { dye, dye0, ink, u, v } = g;
   addSource(g, "scalar", dye, ink);
   diffuse(g, "scalar", dye0, dye, p.diff, p);
