@@ -3,21 +3,41 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="theme-color" content="#091519">
-    <title>Fluid Sim Webcam · Graphics check</title>
+    <meta name="theme-color" content="#081123">
+    <title>Fluid Sim Webcam · CPU flow lab</title>
     <link rel="stylesheet" href="/src/style.css">
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
     <main>
-      <header>Fluid Sim Webcam <span>00 / Foundation</span></header>
+      <header><strong>Fluid Sim Webcam</strong><a href="https://github.com/SamuelIVX/fluid-sim-webcam#readme">Project specifications ↗</a></header>
       <section aria-labelledby="title">
-        <h1 id="title">Graphics check</h1>
-        <p>This preview checks your browser for the upcoming fluid simulation. It never requests camera access.</p>
-        <output id="status">Checking WebGL2…</output>
-        <noscript>Enable JavaScript to run the check.</noscript>
+        <div>
+          <small>01 / CPU reference</small>
+          <h1 id="title">Ink flow</h1>
+          <p>Drag across the tank to stir the ink. Pause to compare fields at the same instant.</p>
+          <label for="view">Display field</label>
+          <select id="view">
+            <option value="dye">Dye</option>
+            <option value="speed">Speed</option>
+            <option value="before">Divergence before projection</option>
+            <option value="after">Divergence after projection</option>
+            <option value="pressure">Pressure</option>
+          </select>
+          <div class="controls">
+            <button type="button" id="pause">Pause</button>
+            <button type="button" id="stir">Stir</button>
+            <button type="button" id="clear">Clear</button>
+          </div>
+          <p id="scale">Brighter blue shows more dye.</p>
+          <noscript>Enable JavaScript to run the simulation.</noscript>
+        </div>
+        <figure>
+          <canvas width="128" height="128" aria-label="Ink tank. Use Stir to add a swirl without dragging."></canvas>
+          <figcaption><span>128 × 128 · Gauss–Seidel × 20</span><span id="tick"></span></figcaption>
+        </figure>
       </section>
-      <footer><a href="https://github.com/SamuelIVX/fluid-sim-webcam#readme">Project specifications ↗</a></footer>
+      <footer><output id="status">Checking WebGL2…</output> CPU mode runs without a camera.</footer>
     </main>
   </body>
 </html>

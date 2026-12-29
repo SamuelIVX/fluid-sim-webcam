@@ -82,8 +82,9 @@ LiveClock emits at most five ticks per animation callback. Discard excess whole 
 
 ## Current State
 
-- [verified] The [project plan](../../../README.md) assigns this phase to spec 01. This revision contains specifications only.
-- [unverified] Measure mouse responsiveness at 128² and confirm the residual on the specified fixture.
+- [verified] The 128² float32 perturbation reduced peak absolute divergence from 0.001250 to 0.000757 per second after 40 Jacobi sweeps. The separate 64² soak passed all 10,000 ticks. Run `npm run test:soak` for per-cycle extrema.
+- [verified] Unit tests checked curl after a curved drag. Headless Chromium exercised mouse input, paused inspection of five views, keyboard controls and reduced motion. One 128² browser run took 132 ms from starting an eight-move synthetic drag through the first pixel check. This includes event dispatch and automation overhead.
+- [unverified] Physical mouse-to-display latency on the reference hardware.
 
 ## Tests
 

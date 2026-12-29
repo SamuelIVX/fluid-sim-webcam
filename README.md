@@ -1,6 +1,6 @@
 # fluid-sim-webcam
 
-A browser project for stirring virtual ink with hand movement, a mouse, touch or a pen. The current foundation page checks WebGL2 and floating-point color buffer support. The solver and camera controls are planned in phases 01–05.
+A browser project for stirring virtual ink with hand movement, a mouse, touch or a pen. Try the [CPU demo](https://samuelivx.github.io/fluid-sim-webcam/) with a mouse or the Stir button. GPU simulation and camera controls are planned in phases 02–05.
 
 ## Commands
 
@@ -11,9 +11,11 @@ npm ci
 npm run dev
 ```
 
-Open [the local graphics check](http://localhost:5173/fluid-sim-webcam/). Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build` for the core checks. See [CONTRIBUTING.md](CONTRIBUTING.md) for browser and mutation tests.
+Open [the local CPU demo](http://localhost:5173/fluid-sim-webcam/). Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build` for the core checks. See [CONTRIBUTING.md](CONTRIBUTING.md) for browser and mutation tests.
 
-The graphics check never opens the camera. Future tracking requires explicit opt-in and local video processing. Motion files may contain hand landmarks.
+Drag to stir the 128² tank. Pause to inspect dye, speed, pressure or divergence before and after projection at the same tick. Stir adds a spiral and advances one tick, even while paused. Clear resets to zero. The demo runs 20 Gauss–Seidel sweeps per solve. Use `npm run test:soak` for the separate 10,000-tick Jacobi stress run.
+
+The CPU demo never opens the camera. Future tracking requires explicit opt-in and local video processing. Motion files may contain hand landmarks.
 
 ## Why this stack
 

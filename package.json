@@ -17,7 +17,8 @@
     "test:browser": "playwright test",
     "test:mutation": "stryker run",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:soak": "CPU_SOAK=1 vitest run test/cpu/soak.test.ts --reporter=verbose"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
