@@ -17,6 +17,7 @@ export class FluidApp {
   private strokes: SplatController;
   private queue: ControlSample[] = [];
   private origin?: number;
+  private cutoffSec = -Infinity;
   private paused = false;
   private restart = false;
   private config = brush;
@@ -44,14 +45,13 @@ export class FluidApp {
     this.enqueue(this.input.reset(ms, source));
   }
   hand(frame: HandFrame) {
-    if (!this.paused) this.enqueue(this.input.ingest(frame));
+    if (!this.paused && frame.timestampMs / 1000 >= this.cutoffSec)
+      this.enqueue(this.input.ingest(frame));
   }
   pointer(canvas: HTMLCanvasElement, e: PointerEvent) {
     if (!this.paused) this.enqueue(this.input.pointerEvent(canvas, e));
   }
-  private interrupt(ms: number, dropped: number) {
-    this.queue = [];
-    this.input.reset(ms);
+  private breakStroke(dropped: number) {
     this.strokes.reset();
     this.restart = true;
     this.hooks.discontinuity?.(this.clock.tick, dropped);
@@ -60,7 +60,9 @@ export class FluidApp {
     this.paused = paused;
     this.clock.suspend(paused);
     this.origin = undefined;
-    this.interrupt(ms, 0);
+    this.queue = [];
+    this.input.reset(ms);
+    this.breakStroke(0);
   }
   private step = (tick: number) => {
     const splats = [];
@@ -100,7 +102,11 @@ export class FluidApp {
     const before = this.clock.tick;
     this.clock.advance(ms, this.step, (dropped) => {
       this.origin = (this.origin ?? 0) + dropped / 60;
-      this.interrupt(ms, dropped);
+      // Drop only the expired intervals. A slow renderer can overrun every
+      // frame, even when a pointer or detector just delivered a fresh point.
+      this.cutoffSec = this.origin + this.clock.tick / 60;
+      this.queue = this.queue.filter((sample) => sample.tSec >= this.cutoffSec);
+      this.breakStroke(dropped);
     });
     if (before !== this.clock.tick) this.solver.render();
   }

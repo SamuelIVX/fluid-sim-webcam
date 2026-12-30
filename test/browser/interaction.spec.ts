@@ -4,14 +4,19 @@ import { expect, type Page, test } from "@playwright/test";
 async function tank(page: Page) {
   await page.addInitScript(() => {
     const gl = WebGL2RenderingContext.prototype,
-      draw = gl.drawArrays;
+      draw = gl.drawArrays,
+      bind = gl.bindFramebuffer;
+    // Track the draw target without synchronizing every solver pass with the GPU.
+    const offscreen = new WeakSet<WebGL2RenderingContext>();
+    gl.bindFramebuffer = function (target, buffer) {
+      bind.call(this, target, buffer);
+      if (target === this.READ_FRAMEBUFFER) return;
+      if (buffer) offscreen.add(this);
+      else offscreen.delete(this);
+    };
     gl.drawArrays = function (...args) {
       draw.apply(this, args);
-      if (
-        this.drawingBufferWidth !== 768 ||
-        this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)
-      )
-        return;
+      if (this.drawingBufferWidth !== 768 || offscreen.has(this)) return;
       const pixel = new Uint8Array(4);
       this.readPixels(384, 384, 1, 1, this.RGBA, this.UNSIGNED_BYTE, pixel);
       Reflect.set(window, "rgb", Array.from(pixel.slice(0, 3)));
@@ -28,15 +33,25 @@ const red = (page: Page) =>
   page.evaluate(() => Reflect.get(window, "rgb")?.[0]);
 async function draw(page: Page) {
   const canvas = page.locator("canvas");
-  await canvas.hover();
-  await page.mouse.down();
-  await expect.poll(() => red(page)).toBeGreaterThan(100);
   const rect = await canvas.boundingBox();
   if (!rect) throw new Error("Missing tank");
-  await page.mouse.move(
-    rect.x + rect.width * 0.55,
-    rect.y + rect.height * 0.55,
-  );
+  const x = rect.x + rect.width / 2,
+    y = rect.y + rect.height / 2;
+  await page.mouse.move(x - rect.width * 0.04, y);
+  await page.mouse.down();
+  // Exercise a real drag across the probe, including on low-cadence renderers.
+  await page.mouse.move(x, y, { steps: 6 });
+  let offset = 1;
+  await expect
+    .poll(
+      async () => {
+        await page.mouse.move(x + offset, y);
+        offset = -offset;
+        return red(page);
+      },
+      { intervals: [50] },
+    )
+    .toBeGreaterThan(100);
   await page.mouse.up();
   await expect(page.locator("#mode")).toHaveText("Pointer");
 }

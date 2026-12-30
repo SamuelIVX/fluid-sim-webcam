@@ -87,8 +87,10 @@ test("overdue intervals discard pending samples without stalling subsequent inpu
   expect(discontinuity).toHaveBeenCalledWith(0, 1795);
   expect(accepted).not.toHaveBeenCalled();
   expect(step).toHaveBeenCalledTimes(5);
+  app.hand(hand(30000, 0.2)); // Late detector result from a discarded interval.
   app.hand(hand(31001, 0.9));
   app.frame(31017);
+  expect(accepted).toHaveBeenCalledTimes(1);
   expect(accepted).toHaveBeenCalledWith(
     5,
     expect.objectContaining({
@@ -170,4 +172,28 @@ test("exactly five ticks do not cause a discontinuity", () => {
   const { app, discontinuity } = setup();
   app.frame(1000 + 5000 / 60);
   expect(discontinuity).not.toHaveBeenCalled();
+});
+
+test("slow frames keep a fresh point without replaying stale motion", () => {
+  const { app, step, accepted } = setup();
+  app.hand(hand(1010));
+  app.frame(1017);
+  app.hand(hand(1020, 0.6));
+  app.hand(hand(1320, 0.7));
+  app.frame(1350);
+  expect(accepted).toHaveBeenCalledTimes(3);
+  expect(accepted).toHaveBeenLastCalledWith(
+    4,
+    expect.objectContaining({
+      active: true,
+      strokeStart: true,
+      gridVel: { x: 0, y: 0 },
+    }),
+  );
+  expect(step.mock.calls.slice(1).flatMap(([, points]) => points)).toHaveLength(
+    1,
+  );
+  app.hand(hand(1440, 0.8));
+  app.frame(1470);
+  expect(accepted).toHaveBeenCalledTimes(4);
 });
