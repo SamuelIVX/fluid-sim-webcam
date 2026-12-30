@@ -112,6 +112,31 @@ for (const slow of [false, true]) {
         const pixels = await paintTick(page);
         expect(pixels.hand).toBeGreaterThan(100);
         expect(pixels.center).toBe(0);
+        await page.locator("#decay").fill("99");
+        await page
+          .locator("canvas")
+          .evaluate(async (canvas: HTMLCanvasElement) => {
+            const ext = canvas
+              .getContext("webgl2")
+              ?.getExtension("WEBGL_lose_context");
+            if (!ext) throw new Error("Missing context loss extension");
+            const lost = new Promise((resolve) =>
+              canvas.addEventListener("webglcontextlost", resolve, {
+                once: true,
+              }),
+            );
+            ext.loseContext();
+            await lost;
+            document.getElementById("retry")?.click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            ext.restoreContext();
+          });
+        await expect(page.locator("#step")).toBeEnabled();
+        await expect(page.locator("#radius")).toHaveValue("3");
+        await expect(page.locator("#decay")).toHaveValue("99");
+        await expect
+          .poll(async () => (await paintTick(page)).hand)
+          .toBeGreaterThan(100);
       }
       await draw(page);
       await page.locator("#camera").click();

@@ -157,7 +157,17 @@ export class FluidApp {
         controls.push(control);
       } catch (error) {
         if (!(error instanceof RangeError)) throw error;
+        // End the stroke in order, even when this tick already accepted a point.
+        const reset: ControlSample = {
+          tSec: control.tSec,
+          active: false,
+          strokeStart: false,
+          gridPos: { x: 0, y: 0 },
+          gridVel: { x: 0, y: 0 },
+        };
         this.host.clearInput();
+        controls.push(reset);
+        if (this.recorder.active) this.recorder.ingest(reset);
         this.restart = true;
         this.hooks.rejected?.(String(error));
         continue;

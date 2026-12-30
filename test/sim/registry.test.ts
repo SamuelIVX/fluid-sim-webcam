@@ -267,17 +267,7 @@ test("switchReplay and modeOwnsInput deliver identical controls, seeds and param
     ["fluid", 9],
     [1 / 60, { latest: null }],
   ]);
-  await new OfflineRenderer(2048, grid).render(
-    factory,
-    deserialize(serialize(saved, modes.supports), modes.supports),
-    { gridScale: 1, canvasScale: 1, tickRate: 60, output: "preview" },
-    async () => ({
-      write: async () => {},
-      finish: async () => {},
-      abort: async () => {},
-    }),
-    controller.signal,
-  );
+  await replay(factory, saved, controller);
   expect(observed).toEqual(live);
   canvas.dispatchEvent(new Event("webglcontextlost"));
   expect(controller.signal.aborted).toBe(false);
@@ -315,3 +305,72 @@ test("declarations accept endpoint defaults and deliver them before edits", () =
     expect.objectContaining({ latest: null }),
   );
 });
+
+async function replay(
+  factory: ReturnType<typeof playbackFactory>,
+  saved: ReturnType<typeof validated>,
+  controller: AbortController,
+) {
+  await new OfflineRenderer(2048, grid).render(
+    factory,
+    deserialize(serialize(saved, factory.supports), factory.supports),
+    { gridScale: 1, canvasScale: 1, tickRate: 60, output: "preview" },
+    async () => ({
+      write: async () => {},
+      finish: async () => {},
+      abort: async () => {},
+    }),
+    controller.signal,
+  );
+}
+
+test.each([10, 20])(
+  "rejection at %i ms clears live and replay pose through idle ticks",
+  async (ms) => {
+    const { host, modes, canvas } = setup();
+    const seen: SimInput[] = [];
+    modes.register("reject", () => ({
+      ...fixture("reject"),
+      validateControl() {
+        throw new RangeError("segment");
+      },
+      step(_dt, input) {
+        seen.push(input);
+      },
+    }));
+    const app = new FluidApp(host);
+    app.select("reject", 0);
+    app.record(80, 40, 30);
+    app.frame(0);
+    app.source(1, "camera");
+    for (const timestampMs of [5, ms]) {
+      app.hand({
+        timestampMs,
+        mirrored: true,
+        stalled: false,
+        hands: [
+          { id: 1, landmarks: Array(21).fill({ x: 0.25, y: 0.5, z: 0 }) },
+        ],
+      });
+    }
+    app.frame(51);
+    const saved = validated(app.recorder.stop(), modes.supports);
+    const live = seen.splice(0);
+    const tick = ms === 10 ? 0 : 1;
+    expect(live[0]?.controls[1]?.active).toBe(true);
+    expect(live[tick]?.controls.at(-1)).toEqual({
+      active: false,
+      strokeStart: false,
+      tSec: ms / 1000,
+      gridPos: { x: 0, y: 0 },
+      gridVel: { x: 0, y: 0 },
+    });
+    for (const input of live.slice(tick)) {
+      expect(input.latest).toBeNull();
+      expect(input.landmarks).toBeUndefined();
+    }
+    const controller = new AbortController();
+    await replay(playbackFactory(modes, canvas, controller), saved, controller);
+    expect(seen).toEqual(live);
+  },
+);

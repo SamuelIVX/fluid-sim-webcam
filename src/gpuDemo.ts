@@ -16,7 +16,7 @@ if (!canvas) throw new Error("Missing tank");
 const pause = element<HTMLButtonElement>("pause"),
   single = element<HTMLButtonElement>("step"),
   clear = element<HTMLButtonElement>("clear"),
-  retry = element("retry");
+  retry = element<HTMLButtonElement>("retry");
 const scheme = element<HTMLSelectElement>("scheme"),
   color = element<HTMLInputElement>("color"),
   simulation = element<HTMLSelectElement>("simulation");
@@ -174,6 +174,7 @@ function state(event: "lost" | "failed" | "ready", error?: unknown) {
   ready = event === "ready";
   sessions.graphics(ready);
   retry.hidden = ready;
+  retry.disabled = event === "lost";
   status.textContent = ready
     ? "WebGL2 · Float render targets verified."
     : event === "lost"
@@ -227,6 +228,7 @@ function initialize(initial: boolean) {
       depth: false,
     });
     if (!gl) throw new Error("WebGL2 unavailable");
+    if (gl.isContextLost()) return;
     const info = gl.getExtension("WEBGL_debug_renderer_info");
     if (
       info &&
