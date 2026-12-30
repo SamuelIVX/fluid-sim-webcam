@@ -13,9 +13,9 @@
       <header><strong>Fluid Sim Webcam</strong><a href="./">CPU demo ↗</a></header>
       <section aria-labelledby="title">
         <div>
-          <small>07 / WebGL2</small>
+          <small>08 / WebGL2</small>
           <h1 id="title">Ink studio</h1>
-          <p>Drag to paint with a mouse, pen or touch. Faster strokes make brighter ink.</p>
+          <p id="guide">Drag to paint with a mouse, pen or touch. Faster strokes make brighter ink.</p>
           <div class="controls">
             <button type="button" id="pause">Pause</button>
             <button type="button" id="step">Step</button>
@@ -24,6 +24,10 @@
           <div class="paint">
             <label for="simulation">Mode</label>
             <select id="simulation"></select>
+          </div>
+          <div class="paint" id="patterns" hidden>
+            <label for="preset">Pattern</label>
+            <select id="preset"><option value="" disabled>Custom</option></select>
           </div>
           <div class="paint" id="ink">
             <label for="scheme">Ink</label>
@@ -59,7 +63,7 @@
               <select id="grid-scale"><option value="1">Original</option><option value="2">2×</option><option value="4">4×</option></select>
               <label for="canvas-size">Output size</label>
               <select id="canvas-size"><option value="0">Original</option><option>512</option><option>1024</option><option>2048</option></select>
-              <label for="quality">Jacobi sweeps</label>
+              <label for="quality">Fluid Jacobi sweeps</label>
               <select id="quality"><option value="0">As recorded</option><option>60</option><option>90</option></select>
               <div class="controls"><button id="webm" type="button">Save WebM</button><button id="png" type="button">PNG archive</button></div>
               <details>

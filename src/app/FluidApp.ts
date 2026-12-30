@@ -3,8 +3,13 @@
 import { LiveClock } from "../common/LiveClock";
 import { parity } from "../common/params";
 import { Recorder } from "../record/Recorder";
-import type { Parameters } from "../record/serialize";
+import {
+  type ModeParameters,
+  type SettingKey,
+  validateMode,
+} from "../record/serialize";
 import { defaults } from "../sim/FluidSimulation";
+import { chemicalDefaults } from "../sim/modes/chemistry";
 import type { GridConfig } from "../sim/Simulation";
 import { type ControlSample, InputPipeline } from "../tracking/InputPipeline";
 import type { HandFrame } from "../tracking/types";
@@ -18,16 +23,19 @@ interface Hooks {
 }
 export class FluidApp {
   readonly recorder = new Recorder();
-  private params = structuredClone(defaults);
+  private params: ModeParameters = structuredClone(defaults);
   private get n() {
     return this.host.grid.simN;
   }
   get settings() {
     return this.params;
   }
-  select(id: string, seed: number, params?: Parameters) {
+  select(id: string, seed: number, params?: ModeParameters) {
+    if (params) validateMode(id, params, "initial");
     this.host.select(id, seed);
-    this.params = structuredClone(params ?? defaults);
+    this.params = structuredClone(
+      params ?? (id === "grayscott" ? chemicalDefaults : defaults),
+    );
     if (!params)
       for (const spec of this.host.mode.paramSpec)
         this.params = { ...this.params, [spec.key]: spec.default };
@@ -86,6 +94,8 @@ export class FluidApp {
     this.update({ ...this.params, [key]: value });
   }
   configure(config: SplatConfig, decay: number) {
+    if (!("solver" in this.params))
+      throw new Error("Ink controls require fluid");
     const radius = Math.fround(config.radiusFrac * this.n);
     if (!(radius > 0 && Number.isFinite(radius) && decay >= 0.98 && decay <= 1))
       throw new RangeError("Invalid radius or decay");
@@ -96,13 +106,14 @@ export class FluidApp {
       decay,
     });
   }
-  private update(next: Parameters) {
+  private update(next: ModeParameters) {
     const before = this.params;
     this.params = next;
     if (this.recorder.active) {
-      for (const key of Object.keys(next) as (keyof Parameters)[]) {
-        if (JSON.stringify(before[key]) !== JSON.stringify(next[key]))
-          this.recorder.change(key, next[key]);
+      for (const key of Object.keys(next) as SettingKey[]) {
+        const value = Reflect.get(next, key);
+        if (JSON.stringify(Reflect.get(before, key)) !== JSON.stringify(value))
+          this.recorder.change(key, value);
       }
     }
   }

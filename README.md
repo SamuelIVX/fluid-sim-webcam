@@ -2,13 +2,15 @@
 
 [Open Ink studio](https://samuelivx.github.io/fluid-sim-webcam/gpu.html) to paint with your index finger, a mouse, touch or a pen. Choose **Enable camera** and hold your hand in view to start drawing. Drag on the tank to take over, then choose **Use hand** to switch back. Speed controls brightness by default. Pick a fixed color, change the brush radius or adjust how much dye remains after each tick.
 
-The **Mode** menu currently lists **Fluid**. The studio generates Radius and Retention from the selected mode’s settings. Live drawing and replay use the same mode registry with separate WebGL contexts.
+Choose **Gray–Scott** under **Mode** to grow patterns from a central patch. Draw to seed new regions, then lift your finger and watch them spread. **Coral** and **Cells** change Feed and Kill while preserving your diffusion rates and brush radius. Switching modes clears the grid.
 
 The [CPU demo](https://samuelivx.github.io/fluid-sim-webcam/) lets you inspect the solver fields and preview tracking. Hand drawing runs on the WebGL2 page.
 
 ## Record and replay
 
 Open **Record & replay** in Ink studio. **Record** clears the tank and starts a new performance. **Stop recording** keeps the completed ticks in memory. Save the JSON before recording again or closing the page. **Open JSON** accepts motion files and local diagnostics. Replay pauses the live tank and uses a separate simulation.
+
+Fluid-only recordings keep the version 1 JSON format. Recordings that include Gray–Scott use version 2 so replay can restore mode switches and chemical settings at the recorded ticks.
 
 Keep the original settings to reproduce a run on the same device. A larger simulation grid or more pressure sweeps can change the flow. Output size controls the image dimensions independently. Timing stays at 60 ticks per second, even if rendering takes longer.
 

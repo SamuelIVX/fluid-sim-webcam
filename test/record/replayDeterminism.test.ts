@@ -74,6 +74,7 @@ test("recordPause keeps idle ticks and emits a single break before resumed input
       create: () => ({
         dispose() {},
         step(controls, p) {
+          if (!("solver" in p)) throw new Error("Expected fluid");
           submitted(
             1 / 60,
             controls.flatMap((c) => strokes.fromSample(c, p)),

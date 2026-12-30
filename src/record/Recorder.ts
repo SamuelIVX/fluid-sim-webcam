@@ -1,6 +1,13 @@
 // Stage changes until a successful step commits the entire tick.
 import type { ControlSample } from "../tracking/InputPipeline";
-import type { MotionEvent, MotionRecording, Parameters } from "./serialize";
+import {
+  type ModeParameters,
+  type MotionEvent,
+  type MotionRecording,
+  type Parameters,
+  recordingVersion,
+  type SettingKey,
+} from "./serialize";
 
 type Start = Omit<
   MotionRecording,
@@ -33,7 +40,10 @@ export class Recorder {
       tSec: r.totalTicks / 60,
     };
   }
-  change<K extends keyof Parameters>(key: K, value: Parameters[K]) {
+  change<K extends SettingKey>(
+    key: K,
+    value: K extends keyof Parameters ? Parameters[K] : number,
+  ) {
     this.pending.push({
       ...this.time(),
       kind: "setting",
@@ -41,7 +51,7 @@ export class Recorder {
       value: structuredClone(value),
     });
   }
-  mode(mode: string, seed: number, params: Parameters) {
+  mode(mode: string, seed: number, params: ModeParameters) {
     this.pending.push({
       ...this.time(),
       kind: "mode",
@@ -84,6 +94,8 @@ export class Recorder {
     const r = this.current;
     this.current = undefined;
     this.pending = [];
-    return r?.totalTicks ? r : undefined;
+    if (!r?.totalTicks) return;
+    r.schemaVersion = recordingVersion(r);
+    return r;
   }
 }

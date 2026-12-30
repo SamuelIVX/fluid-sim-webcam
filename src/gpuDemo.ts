@@ -3,6 +3,7 @@ import { FluidApp } from "./app/FluidApp";
 import { ModeHost } from "./app/ModeHost";
 import { parity } from "./common/params";
 import { sessionPanel } from "./record/panel";
+import { presets } from "./sim/modes/chemistry";
 import { createRegistry } from "./sim/registry";
 import { trackingPanel } from "./trackingPanel";
 
@@ -20,9 +21,32 @@ const pause = element<HTMLButtonElement>("pause"),
 const scheme = element<HTMLSelectElement>("scheme"),
   color = element<HTMLInputElement>("color"),
   simulation = element<HTMLSelectElement>("simulation");
+const preset = element<HTMLSelectElement>("preset");
+for (const p of presets) preset.add(new Option(p.name, p.name));
+function syncPreset() {
+  const settings = app.settings;
+  if ("feed" in settings)
+    preset.value =
+      presets.find((p) => p.feed === settings.feed && p.kill === settings.kill)
+        ?.name ?? "";
+}
+preset.onchange = () => {
+  const choice = presets.find((p) => p.name === preset.value);
+  if (!choice) return;
+  app.parameter("feed", choice.feed);
+  app.parameter("kill", choice.kill);
+  sliders();
+};
 const registry = createRegistry();
 for (const id of registry.ids)
-  simulation.add(new Option(id.charAt(0).toUpperCase() + id.slice(1), id));
+  simulation.add(
+    new Option(
+      id === "grayscott"
+        ? "Gray–Scott"
+        : id.charAt(0).toUpperCase() + id.slice(1),
+      id,
+    ),
+  );
 const status = element("status"),
   tick = element("tick"),
   hand = element("use-hand"),
@@ -34,7 +58,7 @@ let ready = false,
 let n = 256;
 let app: FluidApp;
 function ink() {
-  if (!ready || app.host.id !== "fluid") return;
+  if (!ready || !("solver" in app.settings)) return;
   const rgb = parseInt(color.value.slice(1), 16);
   const { radiusFrac, maxDelta, forceGain, decay } = app.settings;
   app.configure(
@@ -58,7 +82,14 @@ color.oninput = () => {
   ink();
 };
 function sliders() {
-  element("ink").hidden = app.host.id !== "fluid";
+  const chemical = app.host.id === "grayscott";
+  element("patterns").hidden = !chemical;
+  element("ink").hidden = chemical;
+  element("guide").textContent = chemical
+    ? "Drag or move your finger to seed a pattern. Adjust Feed and Kill to change how it grows."
+    : "Drag to paint with a mouse, pen or touch. Faster strokes make brighter ink.";
+  clear.textContent = chemical ? "Reset" : "Clear";
+  syncPreset();
   const panel = element("parameters");
   panel.replaceChildren();
   for (const spec of app.host.mode.paramSpec) {
@@ -85,6 +116,7 @@ function sliders() {
     field.oninput = () => {
       app.parameter(key, field.valueAsNumber / scale);
       showValue();
+      syncPreset();
       element("warning").textContent = "";
     };
     showValue();
@@ -157,7 +189,7 @@ const sessions = sessionPanel(registry, {
 });
 function sync() {
   app?.suspend(!ready || paused || busy || document.hidden, performance.now());
-  pause.disabled = !ready;
+  preset.disabled = pause.disabled = !ready;
   simulation.disabled = busy || !app;
   for (const field of document.querySelectorAll<HTMLInputElement>(
     "#parameters input",
@@ -181,7 +213,10 @@ function state(event: "lost" | "failed" | "ready", error?: unknown) {
       ? "Graphics context lost. Waiting for recovery."
       : "WebGL2 unavailable. Try again or open the CPU demo.";
   if (error) console.error(error);
-  if (event === "failed") app?.stop(performance.now());
+  if (event === "failed") {
+    app?.stop(performance.now());
+    if (error instanceof RangeError) status.textContent = error.message;
+  }
   if (ready) {
     sliders();
     ink();
@@ -248,7 +283,9 @@ function initialize(initial: boolean) {
         },
       },
     );
-    app.select(simulation.value, 0, previous);
+    const reuse =
+      previous && "du" in previous === (simulation.value === "grayscott");
+    app.select(simulation.value, 0, reuse ? previous : undefined);
     if (initial) app.host.intro();
     if (usingHand) app.source(performance.now(), "camera");
     state("ready");

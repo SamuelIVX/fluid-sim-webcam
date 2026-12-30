@@ -11,7 +11,11 @@ Grow chemical patterns from hand-seeded regions. Exercise the shared mode contra
   - `src/sim/modes/GrayScottSimulation.ts` — `Simulation` implementation
   - `src/gpu/shaders/grayscott.glsl` — the reaction–diffusion update fragment
   - `src/gpu/shaders/grayscottDisplay.glsl` — chemical field → color
-  - `test/sim/modes/grayScott.test.ts`
+  - `src/gpu/shaders/grayscottCheck.glsl` — report invalid updates before display
+  - `src/sim/modes/chemistry.ts` — slider limits, presets and validation
+  - `gpu.html`, `src/gpuDemo.ts`, `src/style.css` — studio controls
+  - `src/app/FluidApp.ts` and `src/record/` — record and replay chemical settings and mode switches
+  - `test/sim/modes/grayScott.test.ts`, GPU, recording and browser fixtures
   - registers `"grayscott"` in `src/sim/registry.ts` (append-only registration entry)
 - Off-limits:
   - `src/sim/Simulation.ts`, `ModeHost.ts`, `registry.ts` core — owned by `07`; only append a
@@ -67,8 +71,10 @@ Read gridPos from ordered controls and ignore landmarks. Ticks without new activ
 
 ## Current State
 
-- [verified] The [project plan](../../../README.md) assigns this phase to spec 08. This revision contains specifications only.
-- [unverified] Calibrate presets and substeps against the stability and histogram tests.
+- [verified] Coral (0.037, 0.060) and Cells (0.030, 0.062) stayed within bounds over 10,000 substeps on a 64² grid. The lowest V bin [0, 1/32) contained 584 and 1,716 cells on SwiftShader and 568 and 1,720 on Apple M4.
+- [verified] A synthetic hand recording switched from Fluid to Gray–Scott and back. All four replay frames matched live output on SwiftShader. Both runs released all tracked GPU resources.
+- Fluid-only files use schema 1. Starting in Gray–Scott or completing a switch into it selects schema 2. Each tick reads back one flag per 8×8 tile synchronously so an unstable update can stop before display.
+- [unverified] Physical webcam input and performance on a second desktop GPU.
 
 ## Tests
 
