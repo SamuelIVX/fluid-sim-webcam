@@ -1,0 +1,167 @@
+// Only versioned control data crosses the file boundary. No opaque fields or camera data.
+import * as v from "valibot";
+import { centerCount } from "../app/SplatController";
+
+const scalar = v.pipe(
+  v.number(),
+  v.finite(),
+  v.minValue(-1e6),
+  v.maxValue(1e6),
+);
+const positive = v.pipe(scalar, v.gtValue(0));
+const index = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
+const axis = v.pipe(index, v.minValue(1), v.maxValue(2048));
+const unit = v.pipe(scalar, v.minValue(0), v.maxValue(1));
+const point = v.strictObject({ x: scalar, y: scalar });
+const fields = {
+  solver: v.literal("jacobi"),
+  visc: v.literal(0),
+  diff: v.literal(0),
+  iters: v.pipe(index, v.minValue(1), v.maxValue(256)),
+  decay: v.pipe(unit, v.minValue(0.98)),
+  forceGain: positive,
+  radiusFrac: v.pipe(unit, v.gtValue(0)),
+  maxDelta: positive,
+  colorScheme: v.picklist(["fixed", "speed"]),
+  fixedColor: v.strictTuple([unit, unit, unit]),
+};
+const parameters = v.strictObject(fields);
+const initial = { mode: v.string(), seed: index, params: parameters };
+const time = {
+  tick: index,
+  sequence: index,
+  tSec: v.pipe(v.number(), v.finite(), v.minValue(0)),
+};
+const event = v.variant("kind", [
+  v.strictObject({ ...time, kind: v.literal("mode"), ...initial }),
+  v.strictObject({
+    ...time,
+    kind: v.literal("setting"),
+    key: v.keyof(parameters),
+    value: v.unknown(),
+  }),
+  v.strictObject({
+    ...time,
+    kind: v.literal("control"),
+    active: v.boolean(),
+    strokeStart: v.boolean(),
+    gridPos: point,
+    gridVel: point,
+    landmarks: v.optional(
+      v.pipe(
+        v.array(v.strictObject({ x: scalar, y: scalar, z: scalar })),
+        v.length(21),
+      ),
+    ),
+  }),
+]);
+const schema = v.strictObject({
+  schemaVersion: v.literal(1),
+  tickRate: v.literal(60),
+  captureFps: positive,
+  liveGridN: axis,
+  liveCanvas: v.strictObject({ w: axis, h: axis }),
+  // WebCodecs timestamps in microseconds must remain safe integers.
+  totalTicks: v.pipe(
+    index,
+    v.minValue(1),
+    v.maxValue(Math.floor((Number.MAX_SAFE_INTEGER / 1e6) * 60)),
+  ),
+  ...initial,
+  events: v.array(event),
+});
+export type Parameters = v.InferOutput<typeof parameters>;
+export type MotionRecording = v.InferOutput<typeof schema>;
+export type MotionEvent = MotionRecording["events"][number];
+export type Control = Extract<MotionEvent, { kind: "control" }>;
+export const fluidOnly = (mode: string): boolean => mode === "fluid";
+
+function check<T extends v.GenericSchema>(
+  schema: T,
+  input: unknown,
+  path: string,
+): v.InferOutput<T> {
+  const result = v.safeParse(schema, input, { abortEarly: true });
+  if (!result.success) {
+    const issue = result.issues[0];
+    throw new Error([path, v.getDotPath(issue), issue.message].join(" "));
+  }
+  return result.output;
+}
+export function validated(input: unknown, supports = fluidOnly) {
+  const r = check(schema, input, "recording");
+  let previous = -1,
+    sequence = -1;
+  let params = r.params;
+  if (!supports(r.mode)) throw new Error("Unsupported initial mode");
+  for (const [i, e] of r.events.entries()) {
+    const path = `events[${i}]`;
+    if (e.tick < previous || e.tick >= r.totalTicks)
+      throw new Error(`${path}.tick`);
+    if (e.sequence <= sequence) throw new Error(`${path}.sequence`);
+    if (e.tSec > (e.tick + 1) / 60) throw new Error(`${path}.tSec`);
+    previous = e.tick;
+    sequence = e.sequence;
+    if (e.kind === "mode") {
+      if (!supports(e.mode)) throw new Error(`${path}.mode`);
+      params = e.params;
+    } else if (e.kind === "setting") {
+      params = check(parameters, { ...params, [e.key]: e.value }, path);
+    } else if (
+      !e.active &&
+      (e.strokeStart || e.landmarks || e.gridVel.x || e.gridVel.y)
+    )
+      throw new Error(`${path}.active`);
+  }
+  preflight(r, r.liveGridN);
+  return r;
+}
+export function preflight(r: MotionRecording, n: number, iters?: number) {
+  let { mode, params } = r;
+  let last: Control | undefined;
+  function settings(path: string) {
+    if (iters !== undefined && iters < params.iters)
+      throw new Error(`${path}.iters cannot be reduced`);
+    if (!Math.fround(params.radiusFrac * n))
+      throw new Error(`${path}.radiusFrac`);
+  }
+  settings("params");
+  // Replay applies all edits for a tick before converting its controls.
+  const ordered = Array.from(r.events.entries()).sort(
+    ([, a], [, b]) =>
+      a.tick - b.tick ||
+      Number(a.kind === "control") - Number(b.kind === "control"),
+  );
+  for (const [i, e] of ordered) {
+    const path = `events[${i}]`;
+    if (e.kind === "mode") {
+      mode = e.mode;
+      params = e.params;
+      last = undefined;
+      settings(path);
+    } else if (e.kind === "setting") {
+      params = { ...params, [e.key]: e.value };
+      settings(path);
+    } else {
+      if (mode === "fluid" && e.active && last && !e.strokeStart) {
+        const scale = n / r.liveGridN;
+        const d = Math.hypot(
+          e.gridPos.x * scale - last.gridPos.x * scale,
+          e.gridPos.y * scale - last.gridPos.y * scale,
+        );
+        try {
+          centerCount(d, params.radiusFrac * n);
+        } catch {
+          throw new Error(`${path} exceeds 512 centers`);
+        }
+      }
+      last = e.active ? e : undefined;
+    }
+  }
+}
+export function serialize(recording: MotionRecording, supports = fluidOnly) {
+  return JSON.stringify(validated(recording, supports));
+}
+export function deserialize(json: string, supports = fluidOnly) {
+  return validated(JSON.parse(json), supports);
+}

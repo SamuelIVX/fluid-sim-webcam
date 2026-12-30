@@ -1,7 +1,10 @@
 // Translate browser time to executed simulation ticks. Rendering never drains input.
+
 import { LiveClock } from "../common/LiveClock";
 import { parity } from "../common/params";
 import type { GpuFluidSolver } from "../gpu/GpuFluidSolver";
+import { Recorder } from "../record/Recorder";
+import type { Parameters } from "../record/serialize";
 import { type ControlSample, InputPipeline } from "../tracking/InputPipeline";
 import type { HandFrame } from "../tracking/types";
 import { brush, type SplatConfig, SplatController } from "./SplatController";
@@ -12,6 +15,29 @@ interface Hooks {
   rejected?: (reason: string) => void;
 }
 export class FluidApp {
+  readonly recorder = new Recorder();
+  private parameters(): Parameters {
+    return {
+      ...this.config,
+      fixedColor: [...this.config.fixedColor],
+      iters: this.params.iters,
+      decay: this.params.decay,
+      visc: 0,
+      diff: 0,
+      solver: "jacobi",
+    };
+  }
+  // The caller has just replaced the live solver with an empty tank.
+  record(w: number, h: number, captureFps: number) {
+    this.recorder.start({
+      liveGridN: this.n,
+      liveCanvas: { w, h },
+      captureFps,
+      seed: 0,
+      mode: "fluid",
+      params: this.parameters(),
+    });
+  }
   private clock = new LiveClock();
   private input: InputPipeline;
   private strokes: SplatController;
@@ -34,8 +60,16 @@ export class FluidApp {
     const radius = Math.fround(config.radiusFrac * this.n);
     if (!(radius > 0 && Number.isFinite(radius) && decay >= 0.98 && decay <= 1))
       throw new RangeError("Invalid radius or decay");
+    const before = this.parameters();
     this.config = { ...config, fixedColor: [...config.fixedColor] };
     this.params = { ...parity, decay };
+    if (this.recorder.active) {
+      const next = this.parameters();
+      for (const key of Object.keys(next) as (keyof Parameters)[]) {
+        if (JSON.stringify(before[key]) !== JSON.stringify(next[key]))
+          this.recorder.change(key, next[key]);
+      }
+    }
   }
   private enqueue(sample?: ControlSample) {
     if (!sample || this.paused) return;
@@ -54,6 +88,7 @@ export class FluidApp {
   private breakStroke(dropped: number) {
     this.strokes.reset();
     this.restart = true;
+    if (this.recorder.active) this.recorder.interrupt();
     this.hooks.discontinuity?.(this.clock.tick, dropped);
   }
   suspend(paused: boolean, ms: number) {
@@ -91,10 +126,12 @@ export class FluidApp {
         continue;
       }
       this.restart = false;
+      if (this.recorder.active) this.recorder.ingest(control);
       this.hooks.accepted?.(tick, control);
     }
     this.queue = pending;
     this.solver.step(parity.dt, splats, this.params);
+    this.recorder.complete();
   };
   frame(ms: number) {
     if (this.paused) return;

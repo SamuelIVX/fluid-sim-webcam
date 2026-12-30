@@ -3,6 +3,7 @@ import { FluidApp } from "./app/FluidApp";
 import { brush } from "./app/SplatController";
 import { parity } from "./common/params";
 import { GpuFluidSolver, type Splat } from "./gpu/GpuFluidSolver";
+import { sessionPanel } from "./record/panel";
 import { trackingPanel } from "./trackingPanel";
 
 function element<T extends HTMLElement>(id: string) {
@@ -103,9 +104,25 @@ for (const type of [
     app.pointer(canvas, e);
   });
 }
+let busy = false;
+const sessions = sessionPanel({
+  canvas,
+  grid: () => n,
+  fresh() {
+    paused = false;
+    initialize(false);
+    if (!ready) throw new Error("Could not start a fresh tank");
+    return app;
+  },
+  pause(value) {
+    busy = value;
+    sync();
+  },
+});
 function sync() {
-  app?.suspend(!ready || paused || document.hidden, performance.now());
-  pause.disabled = single.disabled = clear.disabled = !ready;
+  app?.suspend(!ready || paused || busy || document.hidden, performance.now());
+  pause.disabled = !ready;
+  single.disabled = clear.disabled = !ready || sessions.recording;
   pause.textContent = paused ? "Resume" : "Pause";
 }
 function show() {
@@ -114,6 +131,7 @@ function show() {
 }
 function state(event: "lost" | "failed" | "ready", error?: unknown) {
   ready = event === "ready";
+  sessions.graphics(ready);
   retry.hidden = ready;
   status.textContent = ready
     ? "WebGL2 · Float render targets verified."
@@ -134,7 +152,7 @@ function state(event: "lost" | "failed" | "ready", error?: unknown) {
   sync();
 }
 function frame(ms: number) {
-  if (ready && !paused && !document.hidden) {
+  if (ready && !busy && !paused && !document.hidden) {
     try {
       const before = solver.tick;
       app.frame(ms);

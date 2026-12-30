@@ -4,6 +4,16 @@
 
 The [CPU demo](https://samuelivx.github.io/fluid-sim-webcam/) lets you inspect the solver fields and preview tracking. Hand drawing runs on the WebGL2 page.
 
+## Record and replay
+
+Open **Record & replay** in Ink studio. **Record** clears the tank and starts a new performance. **Stop recording** keeps the completed ticks in memory. Save the JSON before recording again or closing the page. **Open JSON** accepts motion files and local diagnostics. Replay pauses the live tank and uses a separate simulation.
+
+Keep the original settings to reproduce a run on the same device. A larger simulation grid or more pressure sweeps can change the flow. Output size controls the image dimensions independently. Timing stays at 60 ticks per second, even if rendering takes longer.
+
+Use desktop Chrome on HTTPS or localhost for streaming file saves. **Save WebM** uses VP9. **PNG archive** saves numbered frames and a timing manifest for up to 120 frames, or 32 at 2048². Without a streaming file picker you can still save JSON and replay locally.
+
+**Local diagnostics** saves a copy of the motion, settings, seeds and build revision. Preview optional browser and GPU details before saving. Nothing is uploaded. Review the file before sharing it.
+
 ## Commands
 
 Use Node 24.24.0 and npm 11.21.3.
@@ -17,7 +27,7 @@ Open [the local studio](http://localhost:5173/fluid-sim-webcam/gpu.html) or [the
 
 Drag to stir the 128² tank. Pause to inspect dye, speed, pressure or divergence before and after projection at the same tick. Stir adds a spiral and advances one tick, even while paused. Clear resets to zero. The demo runs 20 Gauss–Seidel sweeps per solve. Use `npm run test:soak` for the separate 10,000-tick Jacobi stress run.
 
-On HTTPS or localhost, choose **Enable camera** to request video access. After permission, the browser loads MediaPipe and its hand model from this site and processes frames locally in a worker. The preview is mirrored. The app does not upload video or landmarks, record video or save hand movements. Choose **Stop camera** to release the stream. You can keep stirring with the mouse even if tracking fails.
+On HTTPS or localhost, choose **Enable camera** to request video access. After permission, the browser loads MediaPipe and its hand model from this site and processes frames locally in a worker. The preview is mirrored. Camera frames stay on your device and are never recorded. If you choose **Record**, the motion file can contain hand landmarks. Choose **Stop camera** to release the stream. You can keep stirring with the mouse even if tracking fails.
 
 The first dev server start or build downloads the [versioned hand model](https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task) from Google and verifies its SHA-256 digest. Further builds reuse the verified local copy. The generated detector files stay outside Git.
 
