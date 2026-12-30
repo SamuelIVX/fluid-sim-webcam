@@ -1,13 +1,13 @@
 // Hardware-only comparison. Never import this main-thread detector into a demo.
 import wasmLoaderPath from "@mediapipe/tasks-vision/vision_wasm_internal.js?url";
 import wasmBinaryPath from "@mediapipe/tasks-vision/vision_wasm_internal.wasm?url";
-import { parity } from "../../src/common/params";
+import { FluidApp } from "../../src/app/FluidApp";
 import { GpuFluidSolver } from "../../src/gpu/GpuFluidSolver";
 import { loadDetector } from "../../src/tracking/detector";
 import { InferenceQueue } from "../../src/tracking/scheduling";
 import type { RequestFrame, Result } from "../../src/tracking/types";
 
-export async function compare(source: string, mode: "worker" | "main") {
+export async function compare(source: string, mode: "worker" | "main" | "off") {
   const photo = new Image();
   photo.src = source;
   await photo.decode();
@@ -26,6 +26,23 @@ export async function compare(source: string, mode: "worker" | "main") {
     started = Infinity,
     failure = "",
     frames = 0;
+  const resultMs: number[] = [],
+    inferenceMs: number[] = [],
+    submitMs: number[] = [];
+  let dropped = 0,
+    origin = 0,
+    ticks = 0;
+  const submitted: number[] = [];
+  const app = new FluidApp(solver, 512, {
+    discontinuity: (_, missed) => {
+      origin += (missed * 1000) / 60;
+      if (frames > 0) dropped += missed;
+    },
+    accepted: (_, control) => {
+      const capture = origin + control.tSec * 1000;
+      if (control.active && capture > started) submitted.push(capture);
+    },
+  });
   const report = (reason: string) => {
     failure = reason;
   };
@@ -34,10 +51,10 @@ export async function compare(source: string, mode: "worker" | "main") {
     else {
       try {
         if (!detector) throw new Error("Missing detector");
-        queue.result(
-          timestampMs,
-          detector.detectForVideo(image, timestampMs).landmarks,
-        );
+        const start = performance.now();
+        const result = detector.detectForVideo(image, timestampMs);
+        if (timestampMs > started) inferenceMs.push(performance.now() - start);
+        queue.result(timestampMs, result.landmarks);
       } finally {
         image.close();
       }
@@ -45,7 +62,9 @@ export async function compare(source: string, mode: "worker" | "main") {
   };
   const queue = new InferenceQueue(dispatch, {
     onFrame: (frame) => {
-      if (frame.timestampMs >= started) {
+      app.hand(frame);
+      if (frame.timestampMs > started) {
+        resultMs.push(performance.now() - frame.timestampMs);
         count++;
         if (frame.hands.length === 2) two++;
       }
@@ -56,10 +75,9 @@ export async function compare(source: string, mode: "worker" | "main") {
   });
   try {
     if (mode === "worker") {
-      const w = new Worker(
-        new URL("../../src/tracking/inference.worker.ts", import.meta.url),
-        { type: "module" },
-      );
+      const w = new Worker(new URL("./timed.worker.ts", import.meta.url), {
+        type: "module",
+      });
       worker = w;
       await new Promise<void>((resolve, reject) => {
         const fail = () => {
@@ -67,29 +85,38 @@ export async function compare(source: string, mode: "worker" | "main") {
           reject(new Error(failure));
         };
         w.onerror = fail;
-        w.onmessage = ({ data }: MessageEvent<Result>) => {
+        w.onmessage = ({
+          data,
+        }: MessageEvent<
+          Result | { type: "duration"; timestamp: number; duration: number }
+        >) => {
+          if (data.type === "duration") {
+            if (data.timestamp > started) inferenceMs.push(data.duration);
+            return;
+          }
           if (data.type === "ready") resolve();
           else if (data.type === "error") fail();
           else queue.result(data.timestampMs, data.landmarks);
         };
       });
-    } else detector = await loadDetector({ wasmLoaderPath, wasmBinaryPath });
-    const gl = solver.gl,
-      pixel = new Uint8Array(4);
-    started = performance.now() + 1000;
-    let next = started - 1000;
+    } else if (mode === "main")
+      detector = await loadDetector({ wasmLoaderPath, wasmBinaryPath });
+    origin = performance.now();
+    app.source(origin, "camera");
+    app.frame(origin);
+    let next = origin;
     const intervals: number[] = [];
-    let last = 0;
-    while (performance.now() < started + 5000) {
+    let last = origin;
+    for (let i = 0; i < 360; i++) {
       await new Promise(requestAnimationFrame);
       if (failure) throw new Error(failure);
       const now = performance.now();
-      if (now >= started) {
+      if (i >= 60) {
         frames++;
         intervals.push(now - last);
       }
       last = now;
-      if (now >= next) {
+      if (mode !== "off" && now >= next) {
         next = Math.max(next + 1000 / 30, now + 1);
         queue.capture(now, now, () => {
           ctx.fillStyle = "#000";
@@ -98,16 +125,34 @@ export async function compare(source: string, mode: "worker" | "main") {
           return surface.transferToImageBitmap();
         });
       }
-      solver.step(parity.dt, [], parity);
-      solver.render();
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-      if (gl.getError() !== gl.NO_ERROR || gl.isContextLost())
-        throw new Error("GPU frame failed");
+      app.frame(now);
+      for (const capture of submitted)
+        submitMs.push(performance.now() - capture);
+      submitted.length = 0;
+      if (i === 59) {
+        started = performance.now();
+        ticks = solver.tick;
+      }
     }
     if (failure) throw new Error(failure);
     const seconds = (performance.now() - started) / 1000;
-    intervals.sort((a, b) => a - b);
+    if (solver.gl.isContextLost()) throw new Error("GPU context lost");
+    function stats(values: number[]) {
+      if (!values.length) return null;
+      values.sort((a, b) => a - b);
+      const at = (q: number) => values[Math.ceil(values.length * q) - 1];
+      return {
+        median: at(0.5),
+        p95: at(0.95),
+        p99: at(0.99),
+        samples: values.length,
+      };
+    }
+    const gl = solver.gl;
+    const debug = gl.getExtension("WEBGL_debug_renderer_info");
     return {
+      renderer: gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),
+      browser: navigator.userAgent,
       mode,
       seconds,
       frames,
@@ -115,7 +160,12 @@ export async function compare(source: string, mode: "worker" | "main") {
       two,
       renderHz: frames / seconds,
       detectorHz: count / seconds,
-      p95: intervals[Math.floor(intervals.length * 0.95)],
+      tickHz: (solver.tick - ticks) / seconds,
+      dropped,
+      intervalMs: stats(intervals),
+      resultMs: stats(resultMs),
+      inferenceMs: stats(inferenceMs),
+      submitMs: stats(submitMs),
     };
   } finally {
     queue.stop();

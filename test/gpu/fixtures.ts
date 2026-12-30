@@ -80,7 +80,7 @@ const impulse = (
   gridY: number,
   dx: number,
   dy: number,
-): Splat => ({ gridX, gridY, dx, dy, radius: 1, color: [1, 1, 1] });
+): Splat => ({ gridX, gridY, dx, dy, radius: 0.05, color: [1, 1, 1] });
 function info(s: GpuFluidSolver) {
   const gl = s.gl;
   const debug = gl.getExtension("WEBGL_debug_renderer_info");

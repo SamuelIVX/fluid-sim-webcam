@@ -8,27 +8,45 @@
     <link rel="stylesheet" href="/src/style.css">
     <script type="module" src="/src/gpuDemo.ts"></script>
   </head>
-  <body>
+  <body class="studio">
     <main>
       <header><strong>Fluid Sim Webcam</strong><a href="./">CPU demo ↗</a></header>
       <section aria-labelledby="title">
         <div>
-          <small>02 / WebGL2</small>
-          <h1 id="title">Dye jets</h1>
-          <p>Two jets spin the dye in opposite directions. Pause the flow and step through one simulation tick at a time.</p>
+          <small>05 / WebGL2</small>
+          <h1 id="title">Ink studio</h1>
+          <p>Drag to paint with a mouse, pen or touch. Faster strokes make brighter ink.</p>
           <div class="controls">
             <button type="button" id="pause">Pause</button>
             <button type="button" id="step">Step</button>
-            <button type="button" id="retry" hidden>Retry</button>
+            <button type="button" id="clear">Clear</button>
+          </div>
+          <div class="paint">
+            <label for="scheme">Ink</label>
+            <select id="scheme"><option value="speed">Speed gradient</option><option value="fixed">Fixed color</option></select>
+            <input type="color" id="color" value="#ff1f52" aria-label="Fixed ink color">
+            <label for="radius">Radius</label><input type="range" id="radius" min="0.2" max="4" step="0.1" value="0.5"><span id="width"></span>
+            <label for="decay">Retention</label><input type="range" id="decay" min="98" max="100" step="0.1" value="99.5"><span id="keep"></span>
+          </div>
+          <div class="tracking">
+            <strong>Hand drawing</strong>
+            <p id="privacy">Paint with your index finger. Drag to take over. Video stays on this device. No video or movement is saved.</p>
+            <div class="controls">
+              <button type="button" id="camera" aria-describedby="privacy">Enable camera</button>
+              <button type="button" id="use-hand" hidden>Use hand</button>
+            </div>
+            <p id="camera-status" role="status">Camera off.</p>
+            <video muted playsinline hidden aria-label="Mirrored camera preview"></video>
           </div>
           <noscript>Enable JavaScript to run the simulation.</noscript>
         </div>
         <figure>
-          <canvas width="768" height="768" aria-label="Two streams of white dye in a square tank"></canvas>
-          <figcaption><span>256 × 256 · Jacobi × 30</span><span id="tick"></span></figcaption>
+          <canvas width="768" height="768" aria-label="Ink tank. Drag to paint or enable the camera to use your hand."></canvas>
+          <figcaption><span id="mode">Pointer</span><span id="resolution">256 × 256</span><span id="tick"></span></figcaption>
+          <p id="warning" role="alert"></p>
         </figure>
       </section>
-      <footer><output id="status">Checking WebGL2…</output></footer>
+      <footer><output id="status">Checking WebGL2…</output> <button type="button" id="retry" hidden>Retry</button></footer>
     </main>
   </body>
 </html>

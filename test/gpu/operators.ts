@@ -1,5 +1,6 @@
 // biome-ignore-all lint/style/noNonNullAssertion: field indices are bounded by the allocated target dimensions.
 // Isolated projection, manual filtering, lifecycle and storage checks.
+import { FluidApp } from "../../src/app/FluidApp";
 import { parity } from "../../src/common/params";
 import { makeGrid } from "../../src/cpu/FluidGridCPU";
 import { diffuse, divergence } from "../../src/cpu/solver";
@@ -12,7 +13,7 @@ const impulse = {
   gridY: 64,
   dx: 1,
   dy: 0,
-  radius: 1,
+  radius: 0.05,
   color: [1, 1, 1],
 } as const;
 export function operators() {
@@ -237,4 +238,86 @@ export async function restore() {
   );
   solver.dispose();
   return { events, reset, stopped, blank };
+}
+
+// A unit radius hits the next pixel at exactly exp(-1).
+export function ink() {
+  const s = new GpuFluidSolver(document.createElement("canvas"), {
+    simN: 200,
+    canvasW: 257,
+    canvasH: 257,
+  });
+  try {
+    const gl = s.gl;
+    const values = () => read(gl, s.buffers.dye.read);
+    const center = (64 * 200 + 64) * 4;
+    s.splat("dye", { ...impulse, radius: 1, color: [1, 0, 0] });
+    const raw = values();
+    s.step(parity.dt, [], parity);
+    const decayed = values()[center];
+    s.step(parity.dt, [], { ...parity, decay: 1 });
+    const kept = values()[center];
+    // Replace the test block to isolate display interpolation from the decay probe.
+    gl.bindTexture(gl.TEXTURE_2D, s.buffers.dye.read.texture);
+    gl.texSubImage2D(
+      gl.TEXTURE_2D,
+      0,
+      99,
+      99,
+      2,
+      2,
+      gl.RGBA,
+      gl.FLOAT,
+      new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0]),
+    );
+    s.render();
+    const pixel = new Uint8Array(4);
+    gl.readPixels(128, 128, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    return {
+      peak: raw[center],
+      edge: raw[center + 4],
+      decayed,
+      kept,
+      pixel: [...pixel],
+    };
+  } finally {
+    s.dispose();
+  }
+}
+
+export function schedules() {
+  function run(hz: number) {
+    const solver = new GpuFluidSolver(document.createElement("canvas"), config);
+    try {
+      const app = new FluidApp(solver, 128);
+      app.frame(0);
+      app.source(0, "camera");
+      for (const ms of [1, 1000 / 60, 27, 55, 77])
+        app.hand({
+          timestampMs: ms,
+          stalled: false,
+          mirrored: true,
+          hands: [
+            {
+              id: 1,
+              landmarks: Array(21).fill({ x: 0.2 + ms / 1000, y: 0.3, z: 0 }),
+            },
+          ],
+        });
+      for (let i = 1; i <= hz / 10; i++) app.frame((i * 1000) / hz);
+      return [
+        read(solver.gl, solver.buffers.dye.read),
+        read(solver.gl, solver.buffers.velocity.read),
+      ];
+    } finally {
+      solver.dispose();
+    }
+  }
+  const a = run(30),
+    b = run(60);
+  return a.every(
+    (field, i) =>
+      field.some((x, j) => j % 4 < (i === 0 ? 3 : 2) && x !== 0) &&
+      field.every((x, j) => Number.isFinite(x) && x === b[i]?.[j]),
+  );
 }

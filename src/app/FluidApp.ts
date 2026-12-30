@@ -1,0 +1,107 @@
+// Translate browser time to executed simulation ticks. Rendering never drains input.
+import { LiveClock } from "../common/LiveClock";
+import { parity } from "../common/params";
+import type { GpuFluidSolver } from "../gpu/GpuFluidSolver";
+import { type ControlSample, InputPipeline } from "../tracking/InputPipeline";
+import type { HandFrame } from "../tracking/types";
+import { brush, type SplatConfig, SplatController } from "./SplatController";
+
+interface Hooks {
+  accepted?: (tick: number, sample: ControlSample) => void;
+  discontinuity?: (tick: number, dropped: number) => void;
+  rejected?: (reason: string) => void;
+}
+export class FluidApp {
+  private clock = new LiveClock();
+  private input: InputPipeline;
+  private strokes: SplatController;
+  private queue: ControlSample[] = [];
+  private origin?: number;
+  private paused = false;
+  private restart = false;
+  private config = brush;
+  private params = { ...parity };
+  constructor(
+    private solver: Pick<GpuFluidSolver, "step" | "render">,
+    private n: number,
+    private hooks: Hooks = {},
+  ) {
+    this.input = new InputPipeline(n, 4 * n);
+    this.strokes = new SplatController(n);
+  }
+  configure(config: SplatConfig, decay: number) {
+    const radius = Math.fround(config.radiusFrac * this.n);
+    if (!(radius > 0 && Number.isFinite(radius) && decay >= 0.98 && decay <= 1))
+      throw new RangeError("Invalid radius or decay");
+    this.config = { ...config, fixedColor: [...config.fixedColor] };
+    this.params = { ...parity, decay };
+  }
+  private enqueue(sample?: ControlSample) {
+    if (!sample || this.paused) return;
+    this.queue.push(sample);
+  }
+  source(ms: number, source: "pointer" | "camera") {
+    this.enqueue(this.input.reset(ms, source));
+  }
+  hand(frame: HandFrame) {
+    if (!this.paused) this.enqueue(this.input.ingest(frame));
+  }
+  pointer(canvas: HTMLCanvasElement, e: PointerEvent) {
+    if (!this.paused) this.enqueue(this.input.pointerEvent(canvas, e));
+  }
+  private interrupt(ms: number, dropped: number) {
+    this.queue = [];
+    this.input.reset(ms);
+    this.strokes.reset();
+    this.restart = true;
+    this.hooks.discontinuity?.(this.clock.tick, dropped);
+  }
+  suspend(paused: boolean, ms: number) {
+    this.paused = paused;
+    this.clock.suspend(paused);
+    this.origin = undefined;
+    this.interrupt(ms, 0);
+  }
+  private step = (tick: number) => {
+    const splats = [];
+    const pending: ControlSample[] = [];
+    for (const sample of this.queue) {
+      const tSec = sample.tSec - (this.origin ?? 0);
+      // Match LiveClock rounding on exact tick boundaries.
+      if (tSec * 60 + 1e-9 >= tick + 1) {
+        pending.push(sample);
+        continue;
+      }
+      const start = this.restart && sample.active;
+      const control = {
+        ...sample,
+        tSec: Math.max(0, tSec),
+        strokeStart: start || sample.strokeStart,
+        gridVel: start ? { x: 0, y: 0 } : sample.gridVel,
+      };
+      try {
+        splats.push(...this.strokes.fromSample(control, this.config));
+      } catch (error) {
+        if (!(error instanceof RangeError)) throw error;
+        this.strokes.reset();
+        this.restart = true;
+        this.hooks.rejected?.(String(error));
+        continue;
+      }
+      this.restart = false;
+      this.hooks.accepted?.(tick, control);
+    }
+    this.queue = pending;
+    this.solver.step(parity.dt, splats, this.params);
+  };
+  frame(ms: number) {
+    if (this.paused) return;
+    this.origin ??= ms / 1000 - this.clock.tick / 60;
+    const before = this.clock.tick;
+    this.clock.advance(ms, this.step, (dropped) => {
+      this.origin = (this.origin ?? 0) + dropped / 60;
+      this.interrupt(ms, dropped);
+    });
+    if (before !== this.clock.tick) this.solver.render();
+  }
+}

@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 
 const fixture = process.env.HAND_FIXTURE;
 if (fixture && process.env.GPU_HARDWARE === "1") {
-  for (const mode of ["worker", "main"] as const)
+  for (const mode of ["off", "worker", "main"] as const)
     test(`tracking comparison ${mode}`, async ({ page }) => {
       const data = await readFile(fixture);
       expect(createHash("sha256").update(data).digest("hex")).toBe(
@@ -20,7 +20,13 @@ if (fixture && process.env.GPU_HARDWARE === "1") {
           ),
         { source: `data:image/jpeg;base64,${data.toString("base64")}`, mode },
       );
-      console.log(result);
-      expect(result.two).toBeGreaterThan(0);
+      console.log(JSON.stringify(result));
+      expect(result.renderer).not.toMatch(/swiftshader/i);
+      expect(result.frames).toBe(300);
+      if (mode !== "off") {
+        expect(result.two).toBeGreaterThan(0);
+        expect(result.inferenceMs?.samples).toBeGreaterThan(0);
+        expect(result.submitMs?.samples).toBeGreaterThan(0);
+      }
     });
 }

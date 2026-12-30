@@ -56,4 +56,4 @@ For the M4 comparison, download the [MediaPipe two-hand test image](https://stor
 GPU_HARDWARE=1 HAND_FIXTURE=/path/to/right_hands.jpg npm run test:gpu -- -g 'tracking comparison'
 ```
 
-The benchmark moves the fixture across a 640×480 surface at a target 30 Hz while rendering the 512² WebGL2 solver at 1920×1080 with two 30-sweep projections. It allows one second of warmup and measures five seconds. The main-thread comparison uses the classic WASM loader only in the test harness. Neither path opens a camera.
+The benchmark moves the fixture across a 640×480 surface at a target 30 Hz while rendering the 512² WebGL2 solver at 1920×1080 with two 30-sweep projections. After 60 warmup frames it measures 300 intervals with tracking off, in a worker and on the main thread. The worker fixture times the detector call inside the production worker. Report frame intervals, executed and discarded ticks, inference duration, capture to result and capture to render submission separately. Software submission excludes display scanout. The main-thread comparison uses the classic WASM loader only in the test harness. Neither path opens a camera.

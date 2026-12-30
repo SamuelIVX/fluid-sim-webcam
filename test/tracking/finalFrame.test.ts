@@ -1,15 +1,17 @@
 // Simulate a final dispatch failure at the end of the hardware comparison.
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { compare } from "../gpu/trackingBenchmark";
 
-const { close, dispose } = vi.hoisted(() => ({
+const { close, dispose, detectForVideo } = vi.hoisted(() => ({
   close: vi.fn(),
+  detectForVideo: vi.fn(),
   dispose: vi.fn(),
 }));
 vi.mock("../../src/gpu/GpuFluidSolver", () => ({
   GpuFluidSolver: class {
     gl = {
-      readPixels: vi.fn(),
+      getExtension: () => null,
+      getParameter: () => "test",
       getError: () => 0,
       NO_ERROR: 0,
       isContextLost: () => false,
@@ -22,23 +24,21 @@ vi.mock("../../src/gpu/GpuFluidSolver", () => ({
 vi.mock("../../src/tracking/detector", () => ({
   loadDetector: async () => ({
     close,
-    detectForVideo: vi
-      .fn()
-      .mockReturnValueOnce({ landmarks: [] })
-      .mockImplementation(() => {
-        throw new Error("final frame");
-      }),
+    detectForVideo,
   }),
 }));
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-test("a failed final capture rejects benchmark metrics and releases resources", async () => {
-  let now = 0;
+let now = 0;
+beforeEach(() => {
+  now = 0;
+  vi.clearAllMocks();
+  vi.stubGlobal("navigator", { userAgent: "test" });
   vi.spyOn(performance, "now").mockImplementation(() => now);
   vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
-    now += 3000;
+    now += 40;
     cb(now);
   });
   vi.stubGlobal("document", { createElement: vi.fn() });
@@ -55,6 +55,23 @@ test("a failed final capture rejects benchmark metrics and releases resources", 
       transferToImageBitmap = () => ({ close: vi.fn() });
     },
   );
+});
+test("elapsed time includes the last detection and excludes warmup", async () => {
+  detectForVideo.mockImplementation(() => {
+    if (now === 360 * 40) now += 1000;
+    return { landmarks: [] };
+  });
+  expect(await compare("fixture", "main")).toMatchObject({
+    seconds: 13,
+    count: 300,
+    inferenceMs: { samples: 300 },
+  });
+});
+test("a failed final capture rejects benchmark metrics and releases resources", async () => {
+  detectForVideo.mockImplementation(() => {
+    if (now === 360 * 40) throw new Error("final frame");
+    return { landmarks: [] };
+  });
   await expect(compare("fixture", "main")).rejects.toThrow(
     "Unable to send the camera frame",
   );
