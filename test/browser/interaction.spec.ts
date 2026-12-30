@@ -118,3 +118,24 @@ for (const slow of [false, true]) {
     },
   );
 }
+
+for (const action of ["increase radius", "clear tank"]) {
+  test(`dismiss a rejected stroke warning on ${action}`, async ({ page }) => {
+    await tank(page);
+    const radius = page.locator("#radius");
+    await radius.fill("0.2");
+    const box = await page.locator("canvas").boundingBox();
+    if (!box) throw new Error("Missing tank");
+    // A single diagonal jump at this radius requires more than 512 centers.
+    await page.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.1);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.9);
+    await page.mouse.up();
+    await paintTick(page);
+    const warning = page.locator("#warning");
+    await expect(warning).toContainText("512-center");
+    if (action === "increase radius") await radius.fill("1");
+    else await page.locator("#clear").click();
+    await expect(warning).toBeEmpty();
+  });
+}

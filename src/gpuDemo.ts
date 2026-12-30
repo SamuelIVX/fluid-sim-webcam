@@ -47,6 +47,7 @@ function settings() {
     },
     decay.valueAsNumber / 100,
   );
+  element("warning").textContent = "";
 }
 for (const control of [scheme, color, radius, decay])
   control.oninput = () => {
