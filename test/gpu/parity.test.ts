@@ -1,0 +1,126 @@
+// Browser-only checks require real render targets and readbacks.
+import { expect, test } from "@playwright/test";
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("./");
+});
+test("probeFormats and isolated advection", async ({ page }) => {
+  const errors = await page.evaluate(async () =>
+    (await import("./fixtures.ts" as string)).advectionProbe(),
+  );
+  console.log(errors);
+  for (const row of errors) expect(row.max).toBeLessThanOrEqual(0.001);
+});
+test("cpuGpuParity and stageTrace", async ({ page }) => {
+  const { error, ...device } = await page.evaluate(async () =>
+    (await import("./fixtures.ts" as string)).trajectory(),
+  );
+  console.log(device, error);
+
+  expect(error).toBeLessThanOrEqual(0.02);
+});
+if (process.env.GPU_HARDWARE === "1") {
+  test("gpuFrameBudget", async ({ page }) => {
+    const result = await page.evaluate(async () =>
+      (await import("./fixtures.ts" as string)).budget(),
+    );
+    console.log(result);
+    expect(result.renderer).not.toMatch(/swiftshader/i);
+    expect(result.frames).toBe(300);
+    expect(result.median).toBeLessThanOrEqual(16.6);
+  });
+}
+if (process.env.GPU_SOAK === "1") {
+  test("gpuSoak", async ({ page }) => {
+    test.setTimeout(1200000);
+    page.on("console", (msg) => console.log(msg.text()));
+    const report = await page.evaluate(async () =>
+      (await import("./fixtures.ts" as string)).soak(),
+    );
+    console.log(report);
+    expect(report.ticks).toBe(10000);
+    expect(report.cycles).toHaveLength(10);
+  });
+}
+test("gpuResidual, isolated divergence and diffusion, noFeedback and snapshotLifetime", async ({
+  page,
+}) => {
+  const r = await page.evaluate(async () =>
+    (await import("./operators.ts" as string)).operators(),
+  );
+  console.log(r);
+  expect(r.error).toBeLessThanOrEqual(0.001);
+  expect(r.diffusionError).toBeLessThanOrEqual(0.001);
+  expect(r.before).toBeCloseTo(0.00125, 5);
+  expect(r.after).toBeLessThan(r.before);
+  expect(r.after).toBeLessThanOrEqual(0.01);
+  expect(r).toMatchObject({
+    feedback: true,
+    retained: true,
+    unchanged: true,
+    tick: 1,
+    consumed: true,
+  });
+});
+test("upsample four-value fixture", async ({ page }) => {
+  const error = await page.evaluate(async () =>
+    (await import("./operators.ts" as string)).display(),
+  );
+  expect(error).toBeLessThanOrEqual(1 / 255);
+});
+for (const mode of ["fallback", "unsupported", "compile"] as const)
+  test(`pressureFallback and failedInit ${mode}`, async ({ page }) => {
+    const result = await page.evaluate(
+      async (mode) =>
+        (await import("./operators.ts" as string)).failedInit(mode),
+      mode,
+    );
+    expect(result.leaked).toBe(false);
+    if (mode === "fallback")
+      expect(result).toMatchObject({ warnings: 1, fallback: true, error: "" });
+    else
+      expect(result.error).toContain(
+        mode === "compile" ? "advect compile" : "Framebuffer",
+      );
+  });
+test("restoreGraphics", async ({ page }) => {
+  const result = await page.evaluate(async () =>
+    (await import("./operators.ts" as string)).restore(),
+  );
+  expect(result).toEqual({
+    events: ["ready", "lost", "ready"],
+    stopped: true,
+    reset: true,
+    blank: true,
+  });
+});
+
+test("gpuSoak reports the first overflowing intermediate texture", async ({
+  page,
+}) => {
+  await expect(
+    page.evaluate(async () =>
+      (await import("./fixtures.ts" as string)).soak(65504),
+    ),
+  ).rejects.toThrow("tick 1 draw 0 velocity splat invalid");
+});
+
+test("trajectory rejects nonfinite dye even when velocity is valid", async ({
+  page,
+}) => {
+  await expect(
+    page.evaluate(async () => {
+      const prototype = WebGL2RenderingContext.prototype;
+      const original = prototype.shaderSource;
+      prototype.shaderSource = function (shader, source) {
+        // Leave the startup probe and velocity advection unchanged.
+        const faulty = source.replace(
+          "if (vectorField) result.xy",
+          "if (!vectorField && decay < 1.0) result.g = uintBitsToFloat(0x7fc00000u); if (vectorField) result.xy",
+        );
+        original.call(this, shader, faulty);
+      };
+      return (await import("./fixtures.ts" as string)).trajectory();
+    }),
+  ).rejects.toThrow("tick 1 dye advection");
+});

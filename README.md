@@ -1,6 +1,6 @@
 # fluid-sim-webcam
 
-A browser project for stirring virtual ink with hand movement, a mouse, touch or a pen. Try the [CPU demo](https://samuelivx.github.io/fluid-sim-webcam/) with a mouse or the Stir button. GPU simulation and camera controls are planned in phases 02–05.
+A browser project for stirring virtual ink with hand movement, a mouse, touch or a pen. Try the [CPU demo](https://samuelivx.github.io/fluid-sim-webcam/) with a mouse or the Stir button. The [WebGL2 demo](https://samuelivx.github.io/fluid-sim-webcam/gpu.html) runs two grayscale jets with pause and single-step controls. Camera controls follow in phases 03–05.
 
 ## Commands
 
@@ -66,7 +66,7 @@ Allow roughly 8–10 weeks part-time for 01–06 plus one week for evidence. Rev
 | Laptop | Apple M4, 10-core GPU, 16 GiB, macOS 27.3.1, Chrome 159.0.8154.113 | 02 fluid budget, 05 tracking and response, 06 export |
 | Desktop candidate | Ryzen 5 7600X, Radeon RX 6750 XT, 32 GiB, Fedora and Chrome | 09 swarm budget, second run of 02, 05 and 06 |
 
-Laptop configuration checked locally. Desktop details are provisional. Verify the components and record exact OS, driver and browser builds on the desktop before claiming results. Report configuration changes as separate runs. No performance targets have been measured.
+Laptop configuration checked locally. Desktop details are provisional. Verify the components and record exact OS, driver and browser builds on the desktop before claiming results. Report configuration changes as separate runs. [Spec 02](docs/specs/active/02-gpu-webgl2-port.md) records the laptop measurement for fluid simulation and display without tracking.
 
 ## Cross-Spec Seams & Interface Registry
 
