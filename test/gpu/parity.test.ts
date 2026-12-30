@@ -104,3 +104,23 @@ test("gpuSoak reports the first overflowing intermediate texture", async ({
     ),
   ).rejects.toThrow("tick 1 draw 0 velocity splat invalid");
 });
+
+test("trajectory rejects nonfinite dye even when velocity is valid", async ({
+  page,
+}) => {
+  await expect(
+    page.evaluate(async () => {
+      const prototype = WebGL2RenderingContext.prototype;
+      const original = prototype.shaderSource;
+      prototype.shaderSource = function (shader, source) {
+        // Leave the startup probe and velocity advection unchanged.
+        const faulty = source.replace(
+          "if (vectorField) result.xy",
+          "if (!vectorField && decay < 1.0) result.g = uintBitsToFloat(0x7fc00000u); if (vectorField) result.xy",
+        );
+        original.call(this, shader, faulty);
+      };
+      return (await import("./fixtures.ts" as string)).trajectory();
+    }),
+  ).rejects.toThrow("tick 1 dye advection");
+});

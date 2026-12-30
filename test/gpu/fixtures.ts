@@ -96,8 +96,21 @@ function info(s: GpuFluidSolver) {
 }
 export function trajectory() {
   const trace: string[] = [];
+  const pixels = new Float32Array(128 * 128 * 4);
   const s = new GpuFluidSolver(document.createElement("canvas"), config(), {
-    drawn: (name) => {
+    drawn: (name, target) => {
+      // Check each pass before ping-pong reuse can overwrite a bad result.
+      const gl = s.gl;
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, target.buffer);
+      gl.readPixels(0, 0, target.size, target.size, gl.RGBA, gl.FLOAT, pixels);
+      if (gl.getError() !== gl.NO_ERROR || gl.isContextLost())
+        throw new Error(`tick ${s.tick + 1} ${name} readback failed`);
+      for (let i = 0; i < pixels.length; i++) {
+        if (!Number.isFinite(pixels[i]))
+          throw new Error(
+            `tick ${s.tick + 1} ${name} nonfinite at draw ${trace.length + 1}, component ${i}`,
+          );
+      }
       trace.push(name);
     },
   });

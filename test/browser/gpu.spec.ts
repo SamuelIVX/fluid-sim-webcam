@@ -30,3 +30,27 @@ test("missing float targets show a retry action", async ({ page }) => {
   await expect(page.locator("#pause")).toBeDisabled();
   await expect(page.locator("output")).toContainText("unavailable");
 });
+
+test("a paused demo redraws tick zero on context restoration", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./gpu.html");
+  await expect(page.locator("#tick")).toHaveText("Tick 1");
+  await page.locator("canvas").evaluate(async (canvas: HTMLCanvasElement) => {
+    const ext = canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context");
+    if (!ext) throw new Error("Missing context loss extension");
+    const lost = new Promise((resolve) =>
+      canvas.addEventListener("webglcontextlost", resolve, { once: true }),
+    );
+    ext.loseContext();
+    await lost;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    ext.restoreContext();
+  });
+  await expect(page.locator("#step")).toBeEnabled();
+  await expect(page.locator("#tick")).toHaveText("Tick 0");
+  await expect(page.locator("#pause")).toHaveText("Resume");
+  await page.locator("#step").click();
+  await expect(page.locator("#tick")).toHaveText("Tick 1");
+});

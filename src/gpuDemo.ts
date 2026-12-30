@@ -30,6 +30,8 @@ const state = (event: "lost" | "ready" | "failed", error?: unknown) => {
       : "WebGL2 unavailable. Try again or open the CPU demo.";
   if (error) console.error(error);
   sync();
+  // The initial ready callback runs before the constructor returns.
+  if (ready && solver) show();
 };
 function advance() {
   const a = solver.tick / 36;
