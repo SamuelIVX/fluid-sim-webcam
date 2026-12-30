@@ -1,6 +1,6 @@
 # fluid-sim-webcam
 
-A browser project for stirring virtual ink with hand movement, a mouse, touch or a pen. Try the [CPU demo](https://samuelivx.github.io/fluid-sim-webcam/) with a mouse or the Stir button. The [WebGL2 demo](https://samuelivx.github.io/fluid-sim-webcam/gpu.html) runs two grayscale jets with pause and single-step controls. The optional camera preview detects up to two hands. Hand motion will control the fluid in phases 04–05.
+A browser project for stirring virtual ink with hand movement, a mouse, touch or a pen. Try the [CPU demo](https://samuelivx.github.io/fluid-sim-webcam/) with a mouse or the Stir button. The [WebGL2 demo](https://samuelivx.github.io/fluid-sim-webcam/gpu.html) runs two grayscale jets with pause and single-step controls. The optional camera preview detects up to two hands. Phase 04 smooths hand poses and maps both hand and pointer motion to the simulation grid. Phase 05 will connect those controls to the fluid.
 
 ## Commands
 

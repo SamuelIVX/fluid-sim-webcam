@@ -66,7 +66,7 @@ Only the transform mirrors x. Position and velocity share the same orientation a
 
 InputPipeline.ingest returns ControlSample {tSec, active, gridPos, gridVel, strokeStart, landmarks?}. Follow the first selected hand ID until lost. Reset filters on ID change. Track point 8, optionally a configured palm point. Smooth each normalized x and y separately before mapping. Pass through relative z.
 
-Use OneEuroFilter with α(c)=1/(1+1/(2πc·dt)), minimum cutoff 1 Hz and calibration candidates β=10 and derivative cutoff 0.2 Hz for normalized positions. Filter raw finite differences then use cutoff=minCutoff+β·abs(filteredDerivative). Seed with the first observation. Convert timestamps to seconds. Canvas coordinates are (mirroredX·width,y·height). Divide by each canvas extent and map to (mirroredX·N,(1−y)·N). These continuous edge coordinates include N. Cell centers are half-integers. Convert to CPU center indices by adding 0.5. Clamp velocity magnitude without changing direction.
+Use OneEuroFilter with α(c)=1/(1+1/(2πc·dt)), minimum cutoff 0.4 Hz, β=80 and derivative cutoff 0.2 Hz for normalized positions. Filter raw finite differences then use cutoff=minCutoff+β·abs(filteredDerivative). Seed with the first observation. Convert timestamps to seconds. Canvas coordinates are (mirroredX·width,y·height). Divide by each canvas extent and map to (mirroredX·N,(1−y)·N). These continuous edge coordinates include N. Cell centers are half-integers. Convert to CPU center indices by adding 0.5. Clamp velocity magnitude without changing direction.
 
 Use one captured primary pointer. Convert client coordinates relative to the canvas bounding rectangle, clamp to [0,1] and apply the shared y transform once. Release on up or cancellation. Ignore competing pointers. Mark strokeStart on the first active sample after any reset, including ID changes and reacquisition. Reset on suspension and discard stale input.
 
@@ -74,8 +74,16 @@ For each input rate use a saved, timestamped still sequence with nonzero varianc
 
 ## Current State
 
-- [verified] The [project plan](../../../README.md) assigns this phase to spec 04. This revision contains specifications only.
-- [unverified] Calibrate filter constants with recorded still and swipe fixtures before accepting latency.
+- [verified] InputPipeline starts in pointer mode by default. Forward pointer events through `pointerEvent` and camera frames through `ingest`. Call `reset(ms, source)` when switching inputs and `reset(ms)` on suspension or loss. Pass monotonic browser timestamps and a common session origin in milliseconds. Output uses session seconds, continuous grid coordinates and cells per second. Spec 05 owns the live demo wiring.
+- [verified] The initial 1 Hz, β=10, derivative cutoff 0.2 Hz candidate exceeded the horizontal still limit at 30 Hz (26.2%) and the lag limit at 60 Hz (three frames). With 0.4 Hz and β=80, the same traces yielded the following measurements. Delays and correlation offsets are in input frames.
+
+| Rate | Still x | Still y | Peak offset | Onset | Reversal |
+| --- | --- | --- | --- | --- | --- |
+| 30 Hz | 19.2% | 19.9% | 0 | 1 | 0 |
+| 60 Hz | 10.7% | 12.8% | 0 | 3 | 3 |
+
+- [verified] Replay the [saved traces](../../../test/tracking/fixtures) with `npm test -- test/tracking/calibration.test.ts --reporter=verbose`. Each CSV contains four seconds of raw point 8 from the leftmost wrist in the Spec 03 detector, sampled at fixed video times. The first two seconds cover warmup and stillness. The last two cover equal intervals of rest, rightward motion, return and rest with a fresh filter. The [two-hand test image](../../../CONTRIBUTING.md#tracking-checks) moved 160 pixels horizontally on a 640 × 480 surface with up to two pixels of jitter on each axis.
+- [unverified] The detector traces use controlled image motion. Live hand motion and end-to-end camera latency still need physical testing. Zero correlation offset can coexist with the measured 50 ms onset and reversal delays at 60 Hz.
 
 ## Tests
 
