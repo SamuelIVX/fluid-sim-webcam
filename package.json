@@ -19,7 +19,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:soak": "CPU_SOAK=1 vitest run test/cpu/soak.test.ts --reporter=verbose",
-    "test:gpu": "playwright test -c playwright.gpu.config.ts"
+    "test:gpu": "playwright test -c playwright.gpu.config.ts",
+    "predev": "node scripts/tracking-assets.mjs",
+    "prebuild": "node scripts/tracking-assets.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
@@ -35,5 +37,8 @@
     "@stryker-mutator/core": {
       "minimatch": "11.0.30"
     }
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "1.5.0"
   }
 }
