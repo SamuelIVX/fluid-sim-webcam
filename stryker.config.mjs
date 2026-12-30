@@ -3,6 +3,10 @@ export default {
   mutate: [
     "src/**/*.ts",
     "!src/main.ts",
+    // Browser tests exercise the camera panel and the native detector in its worker.
+    "!src/trackingPanel.ts",
+    "!src/tracking/inference.worker.ts",
+    "!src/tracking/detector.ts",
     // DOM and WebGL bindings require a live browser. Mutate the pass schedule in steps.ts.
     "!src/gpuDemo.ts",
     "!src/gpu/gl.ts",

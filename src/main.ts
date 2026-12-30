@@ -1,4 +1,5 @@
 // Wire the mouse-only CPU demo independently of WebGL support.
+import "./trackingPanel";
 import { type GraphicsStatus, graphicsStatus } from "./capabilities";
 import { LiveClock } from "./common/LiveClock";
 import { demoParams, drag, paint, pointerDrag } from "./cpu/cpuDemo";

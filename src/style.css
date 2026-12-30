@@ -144,3 +144,21 @@ a {
     font-size: 3rem;
   }
 }
+
+.tracking {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.tracking p {
+  font-size: 0.875rem;
+  margin: 0.45rem 0 0.7rem;
+  line-height: 1.45;
+}
+.tracking video {
+  width: 100%;
+  max-height: 11rem;
+  transform: scaleX(-1);
+  background: #081123;
+  border-radius: 0.6rem;
+}

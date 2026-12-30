@@ -77,8 +77,9 @@ Run production inference in a dedicated worker. The owning page enforces the two
 
 ## Current State
 
-- [verified] The [project plan](../../../README.md) assigns this phase to spec 03. This revision contains specifications only.
-- [unverified] Confirm the pinned detector API and measure the 30 fps target on a laptop.
+- [verified] MediaPipe Tasks Vision 1.5.0 uses VIDEO mode with two hands, a local versioned float16 model and module WASM. The CPU demo offers an optional mirrored preview. A browser run with synthetic video measured about 7 KiB before opt-in and 9.4 MiB of deferred assets. It observed only same-origin GET requests and no local storage, session storage, IndexedDB or Cache Storage entries. Camera and inference failure tests cover track release and manual restart.
+- [verified] In headless Chrome 159 on the README M4, the [comparison fixture](../../../CONTRIBUTING.md#tracking-checks) detected both hands in 150 of 150 measured frames on each path. Worker inference delivered 29.94 results/s and 60.07 rendered frames/s with a 17.4 ms p95 frame interval. Throttled main-thread inference delivered 30.00 results/s and 33.60 rendered frames/s with a 34.1 ms p95 frame interval. The worker reached approximately the target cadence and stayed slightly below a strict 30 results/s. These measurements use a translated still image.
+- [unverified] Live-camera throughput, lighting and occlusion behavior, and the 0.20 wrist gate on recorded swipes still need a consenting camera session. The threshold and exact-boundary tests remain unchanged.
 
 ## Tests
 

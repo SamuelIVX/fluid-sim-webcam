@@ -8,6 +8,7 @@
     "noUncheckedIndexedAccess": true,
     "noEmit": true,
     "verbatimModuleSyntax": true,
+    "typeRoots": ["./types", "./node_modules/@types", "./node_modules"],
     "types": ["node", "vite/client"]
   },
   "include": ["src", "test", "*.config.ts"]

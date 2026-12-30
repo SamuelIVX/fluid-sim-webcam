@@ -1,6 +1,6 @@
 # fluid-sim-webcam
 
-A browser project for stirring virtual ink with hand movement, a mouse, touch or a pen. Try the [CPU demo](https://samuelivx.github.io/fluid-sim-webcam/) with a mouse or the Stir button. The [WebGL2 demo](https://samuelivx.github.io/fluid-sim-webcam/gpu.html) runs two grayscale jets with pause and single-step controls. Camera controls follow in phases 03–05.
+A browser project for stirring virtual ink with hand movement, a mouse, touch or a pen. Try the [CPU demo](https://samuelivx.github.io/fluid-sim-webcam/) with a mouse or the Stir button. The [WebGL2 demo](https://samuelivx.github.io/fluid-sim-webcam/gpu.html) runs two grayscale jets with pause and single-step controls. The optional camera preview detects up to two hands. Hand motion will control the fluid in phases 04–05.
 
 ## Commands
 
@@ -15,7 +15,9 @@ Open [the local CPU demo](http://localhost:5173/fluid-sim-webcam/). Run `npm run
 
 Drag to stir the 128² tank. Pause to inspect dye, speed, pressure or divergence before and after projection at the same tick. Stir adds a spiral and advances one tick, even while paused. Clear resets to zero. The demo runs 20 Gauss–Seidel sweeps per solve. Use `npm run test:soak` for the separate 10,000-tick Jacobi stress run.
 
-The CPU demo never opens the camera. Future tracking requires explicit opt-in and local video processing. Motion files may contain hand landmarks.
+On HTTPS or localhost, choose **Enable camera** to request video access. After permission, the browser loads MediaPipe and its hand model from this site and processes frames locally in a worker. The preview is mirrored. The app does not upload video or landmarks, record video or save hand movements. Choose **Stop camera** to release the stream. You can keep stirring with the mouse even if tracking fails.
+
+The first dev server start or build downloads the [versioned hand model](https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task) from Google and verifies its SHA-256 digest. Further builds reuse the verified local copy. The generated detector files stay outside Git.
 
 ## Why this stack
 

@@ -21,7 +21,7 @@ Use `npm run dev` for development and `npm run preview` for the built artifact. 
 
 Read the [spec index](README.md) and update the relevant spec alongside the change. Keep browser wiring in `src/main.ts`, pure support decisions in `src/capabilities.ts` and regression tests in `test/`. Use the module locations assigned by each phase. Exercise real browser behavior under `test/browser/`. A missing WebGL2 target fails the browser check. Record a supported hardware run separately before accepting numerical parity.
 
-The initial browser tests measure the actual shell and perform an RGBA16F draw and readback. A local HTTP fixture checks both transfer limits in Chromium with real worker requests, retries and a missing stylesheet. Replace the shell-only request list with pre- and post-opt-in network measurements when 03 introduces the detector. Use a fresh browser context and account for every request including workers and retries.
+The browser tests measure the actual shell and perform an RGBA16F draw and readback. A local HTTP fixture checks both transfer limits in Chromium with real worker requests, retries and a missing stylesheet. The capture fixture uses a synthetic video stream, the real worker and a cold cache. It checks pre- and post-opt-in bytes, local requests, storage and track release. Use a fresh browser context and account for every request including workers and retries.
 
 Stryker mutates deterministic production TypeScript, excluding the DOM entry point. Review `reports/mutation/` for surviving mutants even above the 90% floor. The shared action tests changed files on PRs and all eligible files on main, weekly and manually. The scoped minimatch override addresses the advisory affecting Stryker's 10.x dependency. Re-evaluate it on Stryker upgrades.
 
@@ -45,3 +45,15 @@ GPU_HARDWARE=1 GPU_SOAK=1 npm run test:gpu -- -g gpuSoak
 ```
 
 Use the reported renderer to distinguish Metal from SwiftShader. Keep hardware timing outside CI. Stryker covers the deterministic pass schedule in `src/gpu/steps.ts`. Browser tests cover GPU resources, shaders and DOM wiring.
+
+## Tracking checks
+
+`npm run test:browser` uses generated video without a camera permission prompt. `npm test` covers identity assignment, timestamps, one pending frame, deadlines and shutdown. Production loads the [MediaPipe hand detector](https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker?tab=Web) only in a dedicated worker. The pinned package references WebGPU types already supplied by TypeScript 7, so the local type root resolves that reference without installing duplicate DOM definitions.
+
+For the M4 comparison, download the [MediaPipe two-hand test image](https://storage.googleapis.com/mediapipe-assets/right_hands.jpg) outside the repository. The test verifies its SHA-256 digest. Run the following with an absolute path.
+
+```sh
+GPU_HARDWARE=1 HAND_FIXTURE=/path/to/right_hands.jpg npm run test:gpu -- -g 'tracking comparison'
+```
+
+The benchmark moves the fixture across a 640×480 surface at a target 30 Hz while rendering the 512² WebGL2 solver at 1920×1080 with two 30-sweep projections. It allows one second of warmup and measures five seconds. The main-thread comparison uses the classic WASM loader only in the test harness. Neither path opens a camera.
