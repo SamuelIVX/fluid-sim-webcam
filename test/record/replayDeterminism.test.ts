@@ -4,10 +4,11 @@ import { FluidApp } from "../../src/app/FluidApp";
 import { brush, SplatController } from "../../src/app/SplatController";
 import { OfflineRenderer } from "../../src/record/OfflineRenderer";
 import { validated } from "../../src/record/serialize";
+import { fluidHost } from "../sim/fluidHost";
 
 test("recordPause keeps idle ticks and emits a single break before resumed input", async () => {
   const step = vi.fn();
-  const app = new FluidApp({ step, render: vi.fn() }, 64);
+  const app = new FluidApp(fluidHost({ step, render: vi.fn() }, 64));
   app.record(80, 40, 30);
   app.frame(0);
   app.source(1, "camera");
@@ -98,7 +99,9 @@ test("recordPause keeps idle ticks and emits a single break before resumed input
 test("sealing after a failed step discards controls from the incomplete tick", () => {
   const step = vi.fn();
   const accepted = vi.fn();
-  const app = new FluidApp({ step, render: vi.fn() }, 64, { accepted });
+  const app = new FluidApp(fluidHost({ step, render: vi.fn() }, 64), {
+    accepted,
+  });
   app.record(64, 64, 30);
   app.frame(0);
   app.frame(17);

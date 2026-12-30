@@ -2,12 +2,14 @@
 
 import { LiveClock } from "../common/LiveClock";
 import { parity } from "../common/params";
-import type { GpuFluidSolver } from "../gpu/GpuFluidSolver";
 import { Recorder } from "../record/Recorder";
 import type { Parameters } from "../record/serialize";
+import { defaults } from "../sim/FluidSimulation";
+import type { GridConfig } from "../sim/Simulation";
 import { type ControlSample, InputPipeline } from "../tracking/InputPipeline";
 import type { HandFrame } from "../tracking/types";
-import { brush, type SplatConfig, SplatController } from "./SplatController";
+import type { ModeHost } from "./ModeHost";
+import type { SplatConfig } from "./SplatController";
 
 interface Hooks {
   accepted?: (tick: number, sample: ControlSample) => void;
@@ -16,16 +18,36 @@ interface Hooks {
 }
 export class FluidApp {
   readonly recorder = new Recorder();
-  private parameters(): Parameters {
-    return {
-      ...this.config,
-      fixedColor: [...this.config.fixedColor],
-      iters: this.params.iters,
-      decay: this.params.decay,
-      visc: 0,
-      diff: 0,
-      solver: "jacobi",
-    };
+  private params = structuredClone(defaults);
+  private get n() {
+    return this.host.grid.simN;
+  }
+  get settings() {
+    return this.params;
+  }
+  select(id: string, seed: number, params?: Parameters) {
+    this.host.select(id, seed);
+    this.params = structuredClone(params ?? defaults);
+    if (!params)
+      for (const spec of this.host.mode.paramSpec)
+        this.params = { ...this.params, [spec.key]: spec.default };
+    this.queue = [];
+    this.restart = true;
+    if (this.recorder.active) this.recorder.mode(id, seed, this.params);
+  }
+  resize(grid: GridConfig, ms: number) {
+    if (this.recorder.active) throw new Error("Stop recording before resizing");
+    this.host.resize(grid);
+    // Release pointer capture and retain the latest accepted timestamp across grids.
+    const cutoff = this.input.reset(ms);
+    this.input = new InputPipeline(this.n, 4 * this.n, this.selectedSource);
+    this.input.reset(Math.max(ms, cutoff.tSec * 1000));
+    this.queue = [];
+    this.restart = true;
+  }
+  stop(ms: number) {
+    this.suspend(true, ms);
+    this.host.stop();
   }
   // The caller has just replaced the live solver with an empty tank.
   record(w: number, h: number, captureFps: number) {
@@ -33,38 +55,51 @@ export class FluidApp {
       liveGridN: this.n,
       liveCanvas: { w, h },
       captureFps,
-      seed: 0,
-      mode: "fluid",
-      params: this.parameters(),
+      seed: this.host.seed,
+      mode: this.host.mode.id,
+      params: this.params,
     });
   }
   private clock = new LiveClock();
   private input: InputPipeline;
-  private strokes: SplatController;
+  private selectedSource: "pointer" | "camera" = "pointer";
   private queue: ControlSample[] = [];
   private origin?: number;
   private cutoffSec = -Infinity;
   private paused = false;
   private restart = false;
-  private config = brush;
-  private params = { ...parity };
   constructor(
-    private solver: Pick<GpuFluidSolver, "step" | "render">,
-    private n: number,
+    readonly host: ModeHost,
     private hooks: Hooks = {},
   ) {
-    this.input = new InputPipeline(n, 4 * n);
-    this.strokes = new SplatController(n);
+    this.input = new InputPipeline(this.n, 4 * this.n);
+  }
+  parameter(key: string, value: number) {
+    const spec = this.host.mode.paramSpec.find((p) => p.key === key);
+    if (
+      !spec ||
+      !Number.isFinite(value) ||
+      value < spec.min ||
+      value > spec.max
+    )
+      throw new RangeError(`Invalid parameter: ${key}`);
+    this.update({ ...this.params, [key]: value });
   }
   configure(config: SplatConfig, decay: number) {
     const radius = Math.fround(config.radiusFrac * this.n);
     if (!(radius > 0 && Number.isFinite(radius) && decay >= 0.98 && decay <= 1))
       throw new RangeError("Invalid radius or decay");
-    const before = this.parameters();
-    this.config = { ...config, fixedColor: [...config.fixedColor] };
-    this.params = { ...parity, decay };
+    this.update({
+      ...this.params,
+      ...config,
+      fixedColor: [...config.fixedColor],
+      decay,
+    });
+  }
+  private update(next: Parameters) {
+    const before = this.params;
+    this.params = next;
     if (this.recorder.active) {
-      const next = this.parameters();
       for (const key of Object.keys(next) as (keyof Parameters)[]) {
         if (JSON.stringify(before[key]) !== JSON.stringify(next[key]))
           this.recorder.change(key, next[key]);
@@ -76,6 +111,7 @@ export class FluidApp {
     this.queue.push(sample);
   }
   source(ms: number, source: "pointer" | "camera") {
+    this.selectedSource = source;
     this.enqueue(this.input.reset(ms, source));
   }
   hand(frame: HandFrame) {
@@ -86,7 +122,7 @@ export class FluidApp {
     if (!this.paused) this.enqueue(this.input.pointerEvent(canvas, e));
   }
   private breakStroke(dropped: number) {
-    this.strokes.reset();
+    this.host.clearInput();
     this.restart = true;
     if (this.recorder.active) this.recorder.interrupt();
     this.hooks.discontinuity?.(this.clock.tick, dropped);
@@ -100,7 +136,7 @@ export class FluidApp {
     this.breakStroke(0);
   }
   private step = (tick: number) => {
-    const splats = [];
+    const controls: ControlSample[] = [];
     const pending: ControlSample[] = [];
     for (const sample of this.queue) {
       const tSec = sample.tSec - (this.origin ?? 0);
@@ -117,10 +153,11 @@ export class FluidApp {
         gridVel: start ? { x: 0, y: 0 } : sample.gridVel,
       };
       try {
-        splats.push(...this.strokes.fromSample(control, this.config));
+        this.host.accept(control, this.params);
+        controls.push(control);
       } catch (error) {
         if (!(error instanceof RangeError)) throw error;
-        this.strokes.reset();
+        this.host.clearInput();
         this.restart = true;
         this.hooks.rejected?.(String(error));
         continue;
@@ -130,7 +167,7 @@ export class FluidApp {
       this.hooks.accepted?.(tick, control);
     }
     this.queue = pending;
-    this.solver.step(parity.dt, splats, this.params);
+    this.host.step(parity.dt, controls, this.params);
     this.recorder.complete();
   };
   frame(ms: number) {
@@ -145,6 +182,6 @@ export class FluidApp {
       this.queue = this.queue.filter((sample) => sample.tSec >= this.cutoffSec);
       this.breakStroke(dropped);
     });
-    if (before !== this.clock.tick) this.solver.render();
+    if (before !== this.clock.tick) this.host.render();
   }
 }

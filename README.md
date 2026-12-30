@@ -2,6 +2,8 @@
 
 [Open Ink studio](https://samuelivx.github.io/fluid-sim-webcam/gpu.html) to paint with your index finger, a mouse, touch or a pen. Choose **Enable camera** and hold your hand in view to start drawing. Drag on the tank to take over, then choose **Use hand** to switch back. Speed controls brightness by default. Pick a fixed color, change the brush radius or adjust how much dye remains after each tick.
 
+The **Mode** menu currently lists **Fluid**. The studio generates Radius and Retention from the selected mode’s settings. Live drawing and replay use the same mode registry with separate WebGL contexts.
+
 The [CPU demo](https://samuelivx.github.io/fluid-sim-webcam/) lets you inspect the solver fields and preview tracking. Hand drawing runs on the WebGL2 page.
 
 ## Record and replay

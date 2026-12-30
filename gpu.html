@@ -13,7 +13,7 @@
       <header><strong>Fluid Sim Webcam</strong><a href="./">CPU demo ↗</a></header>
       <section aria-labelledby="title">
         <div>
-          <small>06 / WebGL2</small>
+          <small>07 / WebGL2</small>
           <h1 id="title">Ink studio</h1>
           <p>Drag to paint with a mouse, pen or touch. Faster strokes make brighter ink.</p>
           <div class="controls">
@@ -22,12 +22,15 @@
             <button type="button" id="clear">Clear</button>
           </div>
           <div class="paint">
+            <label for="simulation">Mode</label>
+            <select id="simulation"></select>
+          </div>
+          <div class="paint" id="ink">
             <label for="scheme">Ink</label>
             <select id="scheme"><option value="speed">Speed gradient</option><option value="fixed">Fixed color</option></select>
             <input type="color" id="color" value="#ff1f52" aria-label="Fixed ink color">
-            <label for="radius">Radius</label><input type="range" id="radius" min="0.2" max="4" step="0.1" value="0.5"><span id="width"></span>
-            <label for="decay">Retention</label><input type="range" id="decay" min="98" max="100" step="0.1" value="99.5"><span id="keep"></span>
           </div>
+          <div class="paint" id="parameters"></div>
           <div class="tracking">
             <strong>Hand drawing</strong>
             <p id="privacy">Paint with your index finger. Drag to take over. Video stays on this device. Recording saves motion only when you choose it.</p>

@@ -4,6 +4,7 @@ import { FluidApp } from "../../src/app/FluidApp";
 import { brush } from "../../src/app/SplatController";
 import { parity } from "../../src/common/params";
 import type { HandFrame } from "../../src/tracking/types";
+import { fluidHost } from "../sim/fluidHost";
 
 function setup() {
   const solver = { step: vi.fn(), render: vi.fn() };
@@ -12,7 +13,7 @@ function setup() {
     discontinuity: vi.fn(),
     rejected: vi.fn(),
   };
-  const app = new FluidApp(solver, 128, hooks);
+  const app = new FluidApp(fluidHost(solver, 128), hooks);
   app.frame(1000);
   app.source(1000, "camera");
   return { app, ...solver, ...hooks };
@@ -117,7 +118,7 @@ test("a rejected live segment never reaches a tick and the next point starts at 
 test("pointer capture is released on suspension and inactive while paused", () => {
   const solver = { step: vi.fn(), render: vi.fn() };
   const accepted = vi.fn();
-  const app = new FluidApp(solver, 128, { accepted });
+  const app = new FluidApp(fluidHost(solver, 128), { accepted });
   const release = vi.fn(),
     capture = vi.fn();
   const canvas = {
@@ -157,7 +158,7 @@ test("pointer capture is released on suspension and inactive while paused", () =
 });
 test("optional recording hooks can be omitted during overload and rejection", () => {
   const solver = { step: vi.fn(), render: vi.fn() };
-  const app = new FluidApp(solver, 128);
+  const app = new FluidApp(fluidHost(solver, 128));
   app.frame(0);
   app.frame(500);
   app.source(501, "camera");
@@ -196,4 +197,24 @@ test("slow frames keep a fresh point without replaying stale motion", () => {
   app.hand(hand(1440, 0.8));
   app.frame(1470);
   expect(accepted).toHaveBeenCalledTimes(4);
+});
+
+test("resize rejects delayed camera frames and starts fresh at the new resolution", () => {
+  const { app, accepted } = setup();
+  app.hand(hand(1998));
+  app.resize({ simN: 256, canvasW: 640, canvasH: 360 }, 2000);
+  app.frame(2000);
+  app.hand(hand(1999));
+  app.hand(hand(2000));
+  app.hand(hand(2001, 0.75));
+  app.frame(2017);
+  expect(accepted).toHaveBeenCalledOnce();
+  expect(accepted).toHaveBeenCalledWith(
+    expect.any(Number),
+    expect.objectContaining({
+      strokeStart: true,
+      gridPos: { x: 192, y: 128 },
+      gridVel: { x: 0, y: 0 },
+    }),
+  );
 });

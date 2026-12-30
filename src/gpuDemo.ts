@@ -1,9 +1,9 @@
 // The page owns one render loop. Rebuilding the tank never starts another one.
 import { FluidApp } from "./app/FluidApp";
-import { brush } from "./app/SplatController";
+import { ModeHost } from "./app/ModeHost";
 import { parity } from "./common/params";
-import { GpuFluidSolver, type Splat } from "./gpu/GpuFluidSolver";
 import { sessionPanel } from "./record/panel";
+import { createRegistry } from "./sim/registry";
 import { trackingPanel } from "./trackingPanel";
 
 function element<T extends HTMLElement>(id: string) {
@@ -19,8 +19,10 @@ const pause = element<HTMLButtonElement>("pause"),
   retry = element("retry");
 const scheme = element<HTMLSelectElement>("scheme"),
   color = element<HTMLInputElement>("color"),
-  radius = element<HTMLInputElement>("radius"),
-  decay = element<HTMLInputElement>("decay");
+  simulation = element<HTMLSelectElement>("simulation");
+const registry = createRegistry();
+for (const id of registry.ids)
+  simulation.add(new Option(id.charAt(0).toUpperCase() + id.slice(1), id));
 const status = element("status"),
   tick = element("tick"),
   hand = element("use-hand"),
@@ -30,31 +32,65 @@ let ready = false,
   automatic = false,
   usingHand = false;
 let n = 256;
-let solver: GpuFluidSolver, app: FluidApp;
-function settings() {
+let app: FluidApp;
+function ink() {
+  if (!ready || app.host.id !== "fluid") return;
   const rgb = parseInt(color.value.slice(1), 16);
-  element("width").textContent = `${radius.value}%`;
-  element("keep").textContent = `${decay.value}%`;
+  const { radiusFrac, maxDelta, forceGain, decay } = app.settings;
   app.configure(
     {
-      ...brush,
-      radiusFrac: radius.valueAsNumber / 100,
+      radiusFrac,
+      maxDelta,
+      forceGain,
       colorScheme: scheme.value === "fixed" ? "fixed" : "speed",
       fixedColor: [
-        (rgb >> 16) / 255,
+        ((rgb >> 16) & 255) / 255,
         ((rgb >> 8) & 255) / 255,
         (rgb & 255) / 255,
       ],
     },
-    decay.valueAsNumber / 100,
+    decay,
   );
-  element("warning").textContent = "";
 }
-for (const control of [scheme, color, radius, decay])
-  control.oninput = () => {
-    if (control === color) scheme.value = "fixed";
-    if (ready) settings();
-  };
+scheme.oninput = ink;
+color.oninput = () => {
+  scheme.value = "fixed";
+  ink();
+};
+function sliders() {
+  element("ink").hidden = app.host.id !== "fluid";
+  const panel = element("parameters");
+  panel.replaceChildren();
+  for (const spec of app.host.mode.paramSpec) {
+    const label = document.createElement("label"),
+      field = document.createElement("input"),
+      value = document.createElement("span");
+    const scale = spec.units === "fraction" ? 100 : 1;
+    const suffix = scale === 100 ? "%" : spec.units === "cells" ? " cells" : "";
+    const key = spec.key;
+    field.type = "range";
+    field.id = key === "radiusFrac" ? "radius" : key;
+    label.htmlFor = field.id;
+    label.textContent = spec.label;
+    field.min = String(spec.min * scale);
+    field.max = String(spec.max * scale);
+    field.step = String(spec.step * scale);
+    field.value = String(
+      Number(Reflect.get(app.settings, key) ?? spec.default) * scale,
+    );
+    function showValue() {
+      value.textContent = field.value + suffix;
+      field.setAttribute("aria-valuetext", value.textContent);
+    }
+    field.oninput = () => {
+      app.parameter(key, field.valueAsNumber / scale);
+      showValue();
+      element("warning").textContent = "";
+    };
+    showValue();
+    panel.append(label, field, value);
+  }
+}
 function select(use: boolean, ms: number) {
   automatic = false;
   usingHand = use;
@@ -105,7 +141,7 @@ for (const type of [
   });
 }
 let busy = false;
-const sessions = sessionPanel({
+const sessions = sessionPanel(registry, {
   canvas,
   grid: () => n,
   fresh() {
@@ -122,12 +158,17 @@ const sessions = sessionPanel({
 function sync() {
   app?.suspend(!ready || paused || busy || document.hidden, performance.now());
   pause.disabled = !ready;
+  simulation.disabled = busy || !app;
+  for (const field of document.querySelectorAll<HTMLInputElement>(
+    "#parameters input",
+  ))
+    field.disabled = !ready;
   single.disabled = clear.disabled = !ready || sessions.recording;
   pause.textContent = paused ? "Resume" : "Pause";
 }
 function show() {
-  solver.render();
-  tick.textContent = `Tick ${solver.tick}`;
+  app.host.render();
+  tick.textContent = `Tick ${app.host.tick}`;
 }
 function state(event: "lost" | "failed" | "ready", error?: unknown) {
   ready = event === "ready";
@@ -139,14 +180,11 @@ function state(event: "lost" | "failed" | "ready", error?: unknown) {
       ? "Graphics context lost. Waiting for recovery."
       : "WebGL2 unavailable. Try again or open the CPU demo.";
   if (error) console.error(error);
-  if (ready && solver) {
-    app = new FluidApp(solver, n, {
-      rejected: (reason) => {
-        element("warning").textContent = reason;
-      },
-    });
-    settings();
-    if (usingHand) app.source(performance.now(), "camera");
+  if (event === "failed") app?.stop(performance.now());
+  if (ready) {
+    sliders();
+    ink();
+    element("warning").textContent = "";
     show();
   }
   sync();
@@ -154,16 +192,16 @@ function state(event: "lost" | "failed" | "ready", error?: unknown) {
 function frame(ms: number) {
   if (ready && !busy && !paused && !document.hidden) {
     try {
-      const before = solver.tick;
+      const before = app.host.tick;
       app.frame(ms);
-      if (before !== solver.tick) tick.textContent = `Tick ${solver.tick}`;
+      if (before !== app.host.tick) tick.textContent = `Tick ${app.host.tick}`;
     } catch (error) {
       state("failed", error);
     }
   }
   requestAnimationFrame(frame);
 }
-retry.onclick = () => location.reload();
+retry.onclick = () => initialize(false);
 pause.onclick = () => {
   paused = !paused;
   sync();
@@ -171,42 +209,26 @@ pause.onclick = () => {
 single.onclick = () => {
   paused = true;
   sync();
-  solver.step(parity.dt, [], { ...parity, decay: decay.valueAsNumber / 100 });
-  show();
+  try {
+    app.host.step(parity.dt, [], app.settings);
+    show();
+  } catch (error) {
+    state("failed", error);
+  }
 };
 document.addEventListener("visibilitychange", sync);
 
-// A single opening swirl leaves the tank free for the next stroke.
-function seed(): Splat[] {
-  return Array.from({ length: 24 }, (_, i) => {
-    const a = (i * Math.PI) / 12,
-      r = 60 + 14 * Math.sin(3 * a);
-    return {
-      gridX: ((128 + r * Math.cos(a)) * n) / 256 - 0.5,
-      gridY: ((128 + r * Math.sin(a)) * n) / 256 - 0.5,
-      dx: -145 * Math.sin(a),
-      dy: 145 * Math.cos(a),
-      radius: ((10 + 4 * Math.cos(3 * a)) * n) / 256,
-      color: [0.48 + 0.46 * Math.cos(a), 0.44 + 0.4 * Math.sin(a), 0.9],
-    };
-  });
-}
 function initialize(initial: boolean) {
   if (!canvas) return;
   try {
-    if (solver) {
-      app.suspend(true, performance.now());
-      solver.dispose();
-    }
-    // Software rasterizers can spend the entire next frame catching up at 256².
     const gl = canvas.getContext("webgl2", {
       alpha: false,
       antialias: false,
       depth: false,
     });
-    const info = gl?.getExtension("WEBGL_debug_renderer_info");
+    if (!gl) throw new Error("WebGL2 unavailable");
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
     if (
-      gl &&
       info &&
       /swiftshader|llvmpipe/i.test(
         gl.getParameter(info.UNMASKED_RENDERER_WEBGL),
@@ -214,23 +236,45 @@ function initialize(initial: boolean) {
     )
       n = 128;
     element("resolution").textContent = `${n} × ${n}`;
-    let constructed = false;
-    solver = new GpuFluidSolver(
-      canvas,
-      { simN: n, canvasW: 768, canvasH: 768 },
+    const previous = app?.settings;
+    app?.stop(performance.now());
+    app = new FluidApp(
+      new ModeHost(registry, gl, { simN: n, canvasW: 768, canvasH: 768 }),
       {
-        status: (event, error) => {
-          if (constructed) state(event, error);
+        rejected: (reason) => {
+          element("warning").textContent = reason;
         },
       },
     );
-    constructed = true;
-    if (initial) solver.step(parity.dt, seed(), parity);
+    app.select(simulation.value, 0, previous);
+    if (initial) app.host.intro();
+    if (usingHand) app.source(performance.now(), "camera");
     state("ready");
   } catch (error) {
     state("failed", error);
   }
 }
+simulation.onchange = () => {
+  try {
+    app.select(simulation.value, 0);
+    state("ready");
+  } catch (error) {
+    state("failed", error);
+  }
+};
+canvas.addEventListener("webglcontextlost", (event) => {
+  event.preventDefault();
+  app?.stop(performance.now());
+  state("lost");
+});
+canvas.addEventListener("webglcontextrestored", () => {
+  try {
+    app.host.restore();
+    state("ready");
+  } catch (error) {
+    state("failed", error);
+  }
+});
 clear.onclick = () => initialize(false);
 initialize(true);
 requestAnimationFrame(frame);

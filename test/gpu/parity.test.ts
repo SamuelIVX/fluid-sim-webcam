@@ -146,3 +146,13 @@ test("tickAssignment matches dye and velocity fields at 30 and 60 Hz", async ({
     ),
   ).toBe(true);
 });
+test("switchResources keeps one set of live WebGL targets through switches and resize", async ({
+  page,
+}) => {
+  const { snapshots, remaining } = await page.evaluate(async () =>
+    (await import("./operators.ts" as string)).switchResources(),
+  );
+  expect(snapshots).toHaveLength(5);
+  for (const counts of snapshots) expect(counts).toEqual([7, 7, 7]);
+  expect(remaining).toEqual([0, 0, 0]);
+});
