@@ -162,3 +162,58 @@ a {
   background: #081123;
   border-radius: 0.6rem;
 }
+
+.studio canvas {
+  touch-action: none;
+}
+.studio h1 {
+  font-size: clamp(3rem, 5vw, 4.6rem);
+}
+.studio p {
+  margin-bottom: 0.8rem;
+}
+.paint {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 3.5rem;
+  gap: 0.75rem;
+  align-items: center;
+  margin-top: 1.1rem;
+}
+.paint select,
+.paint input {
+  margin: 0;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  accent-color: var(--ice);
+  cursor: pointer;
+}
+.paint input[type="color"] {
+  height: 2.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: none;
+}
+.paint span {
+  font-size: 0.85rem;
+  text-align: right;
+  color: var(--ice);
+  font-variant-numeric: tabular-nums;
+}
+#warning:empty {
+  display: none;
+}
+@media (max-width: 46rem) {
+  .studio section > div {
+    display: contents;
+  }
+  .studio h1,
+  .studio section > div > p,
+  .studio .tracking,
+  .studio .paint {
+    margin: 0;
+  }
+  .studio figure {
+    grid-row: 4;
+  }
+}

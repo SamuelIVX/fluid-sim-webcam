@@ -1,6 +1,8 @@
 # fluid-sim-webcam
 
-A browser project for stirring virtual ink with hand movement, a mouse, touch or a pen. Try the [CPU demo](https://samuelivx.github.io/fluid-sim-webcam/) with a mouse or the Stir button. The [WebGL2 demo](https://samuelivx.github.io/fluid-sim-webcam/gpu.html) runs two grayscale jets with pause and single-step controls. The optional camera preview detects up to two hands. Phase 04 smooths hand poses and maps both hand and pointer motion to the simulation grid. Phase 05 will connect those controls to the fluid.
+[Open Ink studio](https://samuelivx.github.io/fluid-sim-webcam/gpu.html) to paint with your index finger, a mouse, touch or a pen. Choose **Enable camera** and hold your hand in view to start drawing. Drag on the tank to take over, then choose **Use hand** to switch back. Speed controls brightness by default. Pick a fixed color, change the brush radius or adjust how much dye remains after each tick.
+
+The [CPU demo](https://samuelivx.github.io/fluid-sim-webcam/) lets you inspect the solver fields and preview tracking. Hand drawing runs on the WebGL2 page.
 
 ## Commands
 
@@ -11,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open [the local CPU demo](http://localhost:5173/fluid-sim-webcam/). Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build` for the core checks. See [CONTRIBUTING.md](CONTRIBUTING.md) for browser and mutation tests.
+Open [the local studio](http://localhost:5173/fluid-sim-webcam/gpu.html) or [the local CPU demo](http://localhost:5173/fluid-sim-webcam/). Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build` for the core checks. See [CONTRIBUTING.md](CONTRIBUTING.md) for browser and mutation tests.
 
 Drag to stir the 128² tank. Pause to inspect dye, speed, pressure or divergence before and after projection at the same tick. Stir adds a spiral and advances one tick, even while paused. Clear resets to zero. The demo runs 20 Gauss–Seidel sweeps per solve. Use `npm run test:soak` for the separate 10,000-tick Jacobi stress run.
 

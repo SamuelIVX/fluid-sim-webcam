@@ -124,3 +124,25 @@ test("trajectory rejects nonfinite dye even when velocity is valid", async ({
     }),
   ).rejects.toThrow("tick 1 dye advection");
 });
+
+test("gaussianRadius, dyeDecay and displayRgb", async ({ page }) => {
+  const r = await page.evaluate(async () =>
+    (await import("./operators.ts" as string)).ink(),
+  );
+  expect(r.peak).toBe(1);
+  expect(r.edge).toBeCloseTo(Math.exp(-1), 3);
+  expect(Math.abs(r.decayed - 0.995)).toBeLessThanOrEqual(0.001);
+  expect(r.kept).toBe(r.decayed);
+  for (const [i, level] of [127.5, 127.5, 63.75, 255].entries())
+    expect(Math.abs(r.pixel[i] - level)).toBeLessThanOrEqual(1);
+});
+
+test("tickAssignment matches dye and velocity fields at 30 and 60 Hz", async ({
+  page,
+}) => {
+  expect(
+    await page.evaluate(async () =>
+      (await import("./operators.ts" as string)).schedules(),
+    ),
+  ).toBe(true);
+});

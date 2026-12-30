@@ -1,11 +1,13 @@
 // Wire the mouse-only CPU demo independently of WebGL support.
-import "./trackingPanel";
+
 import { type GraphicsStatus, graphicsStatus } from "./capabilities";
 import { LiveClock } from "./common/LiveClock";
 import { demoParams, drag, paint, pointerDrag } from "./cpu/cpuDemo";
 import { makeGrid } from "./cpu/FluidGridCPU";
 import { captureFields, type Snapshot, step } from "./cpu/solver";
+import { trackingPanel } from "./trackingPanel";
 
+trackingPanel();
 const messages: Record<GraphicsStatus, string> = {
   "no-webgl2":
     "WebGL2 unavailable. Check your browser’s hardware acceleration settings.",

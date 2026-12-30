@@ -36,7 +36,7 @@ export async function measure(
       if (response?.status() !== 200 || (await response.finished()))
         throw new Error(`Failed response for ${request.url()}`);
       return {
-        kind: /^\/fluid-sim-webcam\/(gpu\.html|assets\/(?:index|params|gpu)-[\w-]+\.(css|js))?$/.test(
+        kind: /^\/fluid-sim-webcam\/(gpu\.html|assets\/(?:index|params|trackingPanel|gpu)-[\w-]+\.(css|js))?$/.test(
           new URL(request.url()).pathname,
         )
           ? "shell"
