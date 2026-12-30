@@ -137,7 +137,7 @@ export function display() {
   }
 }
 
-function watchResources(gl: WebGL2RenderingContext) {
+export function watchResources(gl: WebGL2RenderingContext) {
   const textures: WebGLTexture[] = [],
     buffers: WebGLFramebuffer[] = [],
     programs: WebGLProgram[] = [];

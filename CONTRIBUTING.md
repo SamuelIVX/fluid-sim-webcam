@@ -44,6 +44,8 @@ GPU_HARDWARE=1 npm run test:gpu
 GPU_HARDWARE=1 GPU_SOAK=1 npm run test:gpu -- -g gpuSoak
 ```
 
+Run `GPU_HARDWARE=1 npm run test:gpu -- chemistry.spec.ts` to check Gray–Scott on the local GPU. Both presets start from the same 64² patch fixture and run for 10,000 chemical substeps. Compare the V histograms within one run. Exact bin counts can vary by GPU.
+
 For the large export check, run `GPU_HARDWARE=1 EXPORT_2048=1 npm run test:gpu -- export.spec.ts`. This scales a generated 512² recording to 2048², streams 120 VP9 frames to a temporary browser file and decodes each frame to verify dimensions and timing. The regular suite uses three frames at 64² for each format. The fixtures remove the temporary files after decoding.
 
 Use the reported renderer to distinguish Metal from SwiftShader. Keep hardware timing outside CI. Stryker covers the deterministic pass schedule in `src/gpu/steps.ts`. Browser tests cover GPU resources, shaders and DOM wiring.

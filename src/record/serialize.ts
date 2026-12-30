@@ -1,6 +1,8 @@
 // Only versioned control data crosses the file boundary. No opaque fields or camera data.
+
 import * as v from "valibot";
 import { centerCount } from "../app/SplatController";
+import { checkChemistry } from "../sim/modes/chemistry";
 
 const scalar = v.pipe(
   v.number(),
@@ -26,7 +28,17 @@ const fields = {
   fixedColor: v.strictTuple([unit, unit, unit]),
 };
 const parameters = v.strictObject(fields);
-const initial = { mode: v.string(), seed: index, params: parameters };
+const chemical = v.strictObject({
+  du: v.number(),
+  dv: v.number(),
+  feed: v.number(),
+  kill: v.number(),
+  radiusFrac: v.number(),
+});
+const settingsSchema = v.lazy((input) =>
+  input && typeof input === "object" && "du" in input ? chemical : parameters,
+);
+const initial = { mode: v.string(), seed: index, params: settingsSchema };
 const time = {
   tick: index,
   sequence: index,
@@ -37,7 +49,7 @@ const event = v.variant("kind", [
   v.strictObject({
     ...time,
     kind: v.literal("setting"),
-    key: v.keyof(parameters),
+    key: v.union([v.keyof(parameters), v.keyof(chemical)]),
     value: v.unknown(),
   }),
   v.strictObject({
@@ -56,7 +68,7 @@ const event = v.variant("kind", [
   }),
 ]);
 const schema = v.strictObject({
-  schemaVersion: v.literal(1),
+  schemaVersion: v.picklist([1, 2]),
   tickRate: v.literal(60),
   captureFps: positive,
   liveGridN: axis,
@@ -74,7 +86,24 @@ export type Parameters = v.InferOutput<typeof parameters>;
 export type MotionRecording = v.InferOutput<typeof schema>;
 export type MotionEvent = MotionRecording["events"][number];
 export type Control = Extract<MotionEvent, { kind: "control" }>;
-export const fluidOnly = (mode: string): boolean => mode === "fluid";
+export type ModeParameters = MotionRecording["params"];
+export type SettingKey = Extract<MotionEvent, { kind: "setting" }>["key"];
+const supported = (mode: string): boolean =>
+  mode === "fluid" || mode === "grayscott";
+
+export function recordingVersion(r: Pick<MotionRecording, "mode" | "events">) {
+  return r.mode === "grayscott" ||
+    r.events.some((e) => e.kind === "mode" && e.mode === "grayscott")
+    ? 2
+    : 1;
+}
+export function validateMode(mode: string, p: ModeParameters, path: string) {
+  const chemicalMode = mode === "grayscott";
+  const chemicalParams = "du" in p;
+  if (chemicalMode !== chemicalParams)
+    throw new Error(`${path}.params do not match ${mode}`);
+  if ("du" in p) checkChemistry(p, path);
+}
 
 function check<T extends v.GenericSchema>(
   schema: T,
@@ -88,12 +117,15 @@ function check<T extends v.GenericSchema>(
   }
   return result.output;
 }
-export function validated(input: unknown, supports = fluidOnly) {
+export function validated(input: unknown, supports = supported) {
   const r = check(schema, input, "recording");
+  if (r.schemaVersion !== recordingVersion(r))
+    throw new Error("schemaVersion does not match recording modes");
   let previous = -1,
     sequence = -1;
   let params = r.params;
   if (!supports(r.mode)) throw new Error("Unsupported initial mode");
+  validateMode(r.mode, r.params, "initial");
   for (const [i, e] of r.events.entries()) {
     const path = `events[${i}]`;
     if (e.tick < previous || e.tick >= r.totalTicks)
@@ -104,9 +136,14 @@ export function validated(input: unknown, supports = fluidOnly) {
     sequence = e.sequence;
     if (e.kind === "mode") {
       if (!supports(e.mode)) throw new Error(`${path}.mode`);
+      validateMode(e.mode, e.params, path);
       params = e.params;
     } else if (e.kind === "setting") {
-      params = check(parameters, { ...params, [e.key]: e.value }, path);
+      const updated = { ...params, [e.key]: e.value };
+      if ("du" in params) {
+        params = check(chemical, updated, path);
+        checkChemistry(params, path);
+      } else params = check(parameters, updated, path);
     } else if (
       !e.active &&
       (e.strokeStart || e.landmarks || e.gridVel.x || e.gridVel.y)
@@ -120,7 +157,7 @@ export function preflight(r: MotionRecording, n: number, iters?: number) {
   let { mode, params } = r;
   let last: Control | undefined;
   function settings(path: string) {
-    if (iters !== undefined && iters < params.iters)
+    if ("iters" in params && iters !== undefined && iters < params.iters)
       throw new Error(`${path}.iters cannot be reduced`);
     if (!Math.fround(params.radiusFrac * n))
       throw new Error(`${path}.radiusFrac`);
@@ -159,9 +196,9 @@ export function preflight(r: MotionRecording, n: number, iters?: number) {
     }
   }
 }
-export function serialize(recording: MotionRecording, supports = fluidOnly) {
+export function serialize(recording: MotionRecording, supports = supported) {
   return JSON.stringify(validated(recording, supports));
 }
-export function deserialize(json: string, supports = fluidOnly) {
+export function deserialize(json: string, supports = supported) {
   return validated(JSON.parse(json), supports);
 }

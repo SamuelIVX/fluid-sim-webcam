@@ -2,8 +2,8 @@
 import type { GridConfig } from "../gpu/steps";
 import type { ControlSample } from "../tracking/InputPipeline";
 import {
+  type ModeParameters,
   type MotionRecording,
-  type Parameters,
   preflight,
   validated,
 } from "./serialize";
@@ -16,7 +16,7 @@ export interface OfflineOpts {
   output: "preview" | "webm" | "png";
 }
 export interface Simulation {
-  step(controls: ControlSample[], settings: Parameters): void;
+  step(controls: ControlSample[], settings: ModeParameters): void;
   dispose(): void;
 }
 export interface Factory {
@@ -148,7 +148,12 @@ export class OfflineRenderer {
             sim = factory.create(e.mode, e.seed, grid);
           } else controls.push(scaleControl(e, grid.simN / r.liveGridN));
         }
-        sim.step(controls, { ...params, iters: o.jacobiIters ?? params.iters });
+        sim.step(
+          controls,
+          "iters" in params
+            ? { ...params, iters: o.jacobiIters ?? params.iters }
+            : params,
+        );
         const time = stamp(tick);
         await interruptible(signal, () =>
           output.write(tick, time, stamp(tick + 1) - time),

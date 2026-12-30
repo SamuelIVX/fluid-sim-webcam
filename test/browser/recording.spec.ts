@@ -75,8 +75,11 @@ test("invalid imports and cancelled replay leave the paused live tank intact", a
     Object.defineProperty(window, "showSaveFilePicker", { value: undefined }),
   );
   await load(page, clip(300));
-  await load(page, { schemaVersion: 2 });
   const status = page.locator("#session-status");
+  await expect(status).toContainText("300 ticks");
+  await load(page, { schemaVersion: 2 });
+  await expect(status).toContainText("tickRate");
+  await load(page, { schemaVersion: 99 });
   await expect(status).toContainText("schemaVersion");
   await page.locator("#webm").click();
   await expect(status).toContainText("Streaming file saves");
@@ -190,4 +193,44 @@ test("Cancel releases the tank while opening and aborts a late stream", async ({
   await page.evaluate(() => window.dispatchEvent(new Event("release-file")));
   await expect(body).toHaveAttribute("data-aborted", "true");
   await expect(body).not.toHaveAttribute("data-closed", "true");
+});
+
+test("Gray–Scott presets and custom rates survive saving and reopening", async ({
+  page,
+}) => {
+  await page.locator("#simulation").selectOption("grayscott");
+  await expect(page.locator("#ink")).toBeHidden();
+  await expect(page.locator("#preset")).toHaveValue("Coral");
+  await page.locator("#preset").selectOption("Cells");
+  await expect(page.locator("#feed")).toHaveValue("0.03");
+  await expect(page.locator("#kill")).toHaveValue("0.062");
+  await page.locator("#record").click();
+  await page.locator("#feed").fill("0.04");
+  await expect(page.locator("#preset")).toHaveValue("");
+  const tick = page.locator("#tick");
+  await expect(tick).not.toHaveText(await tick.innerText());
+  await page.locator("#record").click();
+  const saved = validated(await download(page, "#save"));
+  expect(saved).toMatchObject({
+    schemaVersion: 2,
+    mode: "grayscott",
+    params: { feed: 0.03, kill: 0.062 },
+  });
+  expect(saved.params).not.toHaveProperty("solver");
+  expect(saved.events).toContainEqual(
+    expect.objectContaining({ kind: "setting", key: "feed", value: 0.04 }),
+  );
+  await page.locator("#simulation").selectOption("fluid");
+  await expect(page.locator("#patterns")).toBeHidden();
+  await page.reload();
+  await page.locator("#session > summary").click();
+  await load(page, saved);
+  await expect(page.locator("#session-status")).toContainText(
+    `${saved.totalTicks} ticks`,
+  );
+  await page.locator("#replay").click();
+  await expect(page.locator("#session-status")).toHaveText("Replay complete.", {
+    timeout: 30000,
+  });
+  await expect(page.locator("#simulation")).toHaveValue("fluid");
 });
