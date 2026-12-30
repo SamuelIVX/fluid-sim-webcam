@@ -9,6 +9,10 @@ export default {
     "!src/tracking/detector.ts",
     // DOM and WebGL bindings require a live browser. Mutate the pass schedule in steps.ts.
     "!src/gpuDemo.ts",
+    // Browser tests exercise native codecs, file streams, DOM and isolated GPU contexts.
+    "!src/record/panel.ts",
+    "!src/record/media.ts",
+    "!src/record/fluid.ts",
     "!src/gpu/gl.ts",
     "!src/gpu/programs.ts",
     "!src/gpu/GpuFluidSolver.ts",

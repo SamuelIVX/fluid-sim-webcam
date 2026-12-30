@@ -217,3 +217,49 @@ a {
     grid-row: 4;
   }
 }
+
+#session {
+  border-top: 1px solid var(--line);
+  margin-top: 1rem;
+}
+#session summary {
+  cursor: pointer;
+  padding: 0.85rem 0;
+  color: var(--ice);
+  font-weight: 650;
+}
+#session p,
+#metadata {
+  font-size: 0.86rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#session-status {
+  margin-top: 0.7rem;
+}
+#session:has(#record[aria-pressed="true"]) > summary::after {
+  content: " • Recording";
+  color: #ffa8be;
+}
+#clip-tools label {
+  display: inline-block;
+  margin: 0.8rem 0.3rem 0 0;
+}
+#playback {
+  background: #0e1b30;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  width: min(80vw, 68vh);
+}
+#playback::backdrop {
+  background: #020815cc;
+}
+#playback canvas {
+  cursor: default;
+  margin-bottom: 0.8rem;
+}
+#cancel {
+  flex: 0 0 auto;
+}
