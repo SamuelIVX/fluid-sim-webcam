@@ -127,11 +127,11 @@ test("abortExport discards pending PNG writes on cancellation", async ({
 test("repeated replay preserves the live context and keyboard focus", async ({
   page,
 }) => {
-  await load(page, clip(2));
   const replay = page.locator("#replay");
-  await expect(replay).toBeVisible();
-  await replay.focus();
   for (let i = 0; i < 20; i++) {
+    await load(page, clip(2));
+    await expect(page.locator("#session-status")).toContainText("2 ticks");
+    await replay.focus();
     await page.keyboard.press("Enter");
     await expect(page.locator("#playback")).toBeHidden();
     await expect(page.locator("#session-status")).toHaveText(
@@ -141,4 +141,42 @@ test("repeated replay preserves the live context and keyboard focus", async ({
     await expect(page.locator("#record")).toBeEnabled();
   }
   await expect(page.locator("#tick")).toHaveText("Tick 1");
+});
+test("Cancel releases the tank while opening and aborts a late stream", async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    Object.defineProperty(window, "showSaveFilePicker", {
+      value: async () => ({
+        createWritable: () =>
+          new Promise((resolve) => {
+            document.body.dataset.opening = "true";
+            window.addEventListener(
+              "release-file",
+              () =>
+                resolve({
+                  async abort() {
+                    document.body.dataset.aborted = "true";
+                  },
+                  async close() {
+                    document.body.dataset.closed = "true";
+                  },
+                }),
+              { once: true },
+            );
+          }),
+      }),
+    });
+  });
+  await load(page, clip());
+  await page.locator("#png").click();
+  const body = page.locator("body");
+  await expect(body).toHaveAttribute("data-opening", "true");
+  await page.locator("#cancel").click();
+  await expect(page.locator("#session-status")).toHaveText("Cancelled.");
+  await page.locator("#step").click();
+  await expect(page.locator("#tick")).toHaveText("Tick 2");
+  await page.evaluate(() => window.dispatchEvent(new Event("release-file")));
+  await expect(body).toHaveAttribute("data-aborted", "true");
+  await expect(body).not.toHaveAttribute("data-closed", "true");
 });

@@ -217,17 +217,23 @@ test("abortExport never publishes partial output", async () => {
   await expect(last.render(clip(1))).rejects.toThrow();
   expect(last.sink.finish).not.toHaveBeenCalled();
 });
-test("abortExport releases the simulation even when a writer hangs", async () => {
-  const f = fixtures();
-  f.sink.write.mockImplementationOnce(async () => {
-    queueMicrotask(() => f.abort.abort());
-    await new Promise<void>(() => {});
-  });
-  await expect(f.render(clip())).rejects.toMatchObject({ name: "AbortError" });
-  expect(f.sink.abort).toHaveBeenCalledOnce();
-  expect(f.dispose).toHaveBeenCalledOnce();
-  expect(f.sink.finish).not.toHaveBeenCalled();
-}, 1000);
+test.each(["write", "finish"] as const)(
+  "abortExport releases the simulation when %s stalls",
+  async (phase) => {
+    const f = fixtures();
+    f.sink[phase].mockImplementationOnce(async () => {
+      queueMicrotask(() => f.abort.abort());
+      await new Promise<void>(() => {});
+    });
+    await expect(f.render(clip())).rejects.toMatchObject({
+      name: "AbortError",
+    });
+    expect(f.sink.abort).toHaveBeenCalledOnce();
+    expect(f.dispose).toHaveBeenCalledOnce();
+    expect(f.sink.finish).toHaveBeenCalledTimes(phase === "finish" ? 1 : 0);
+  },
+  1000,
+);
 test("the simulation receives scaled position and velocity together", async () => {
   const f = fixtures();
   const r = clip(1, 256);
@@ -244,4 +250,43 @@ test("the simulation receives scaled position and velocity together", async () =
     ],
     params,
   );
+});
+test("canvas scaling corrects floating point noise without accepting fractional pixels", () => {
+  const r = clip();
+  r.liveCanvas = { w: 784, h: 392 };
+  const scaled = { ...opts, canvasScale: 512 / 784 };
+  expect(plan(r, scaled, 2048, live).grid).toEqual({
+    simN: 256,
+    canvasW: 512,
+    canvasH: 256,
+  });
+  r.liveCanvas.h = 393;
+  expect(() => plan(r, scaled, 2048, live)).toThrow("canvasH");
+  expect(() =>
+    plan(r, { ...scaled, canvasScale: 512.01 / 784 }, 2048, live),
+  ).toThrow("canvasW");
+});
+test("a sink that opens after cancellation is released without starting a simulation", async () => {
+  const f = fixtures();
+  let release!: () => void;
+  f.open.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        release = () => resolve(f.sink);
+      }),
+  );
+  const result = f.render(clip());
+  f.abort.abort();
+  await expect(result).rejects.toMatchObject({ name: "AbortError" });
+  release();
+  await Promise.resolve();
+  expect(f.sink.abort).toHaveBeenCalledOnce();
+  expect(f.create).not.toHaveBeenCalled();
+}, 1000);
+test("a failed finish aborts output and frees the simulation", async () => {
+  const f = fixtures();
+  f.sink.finish.mockRejectedValueOnce(new Error("disk full"));
+  await expect(f.render(clip())).rejects.toThrow("disk full");
+  expect(f.sink.abort).toHaveBeenCalledOnce();
+  expect(f.dispose).toHaveBeenCalledOnce();
 });

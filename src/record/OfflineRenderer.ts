@@ -24,6 +24,11 @@ export interface Factory {
   create(mode: string, seed: number, grid: GridConfig): Simulation;
 }
 export const byteLimit = 512 * 1024 * 1024;
+// Dividing by the original width and scaling back can miss by one rounding step.
+function pixelsAtScale(value: number) {
+  const nearest = Math.round(value);
+  return Math.abs(value - nearest) <= Number.EPSILON * value ? nearest : value;
+}
 export function plan(
   r: MotionRecording,
   o: OfflineOpts,
@@ -38,8 +43,8 @@ export function plan(
     throw new Error("Invalid jacobiIters");
   const grid = {
     simN: r.liveGridN * o.gridScale,
-    canvasW: r.liveCanvas.w * o.canvasScale,
-    canvasH: r.liveCanvas.h * o.canvasScale,
+    canvasW: pixelsAtScale(r.liveCanvas.w * o.canvasScale),
+    canvasH: pixelsAtScale(r.liveCanvas.h * o.canvasScale),
   };
   for (const [key, value] of Object.entries(grid)) {
     if (
@@ -87,8 +92,8 @@ export interface Frames {
   finish(): Promise<void>;
   abort(): Promise<void>;
 }
-// A native write may never settle even after its stream receives abort().
-async function writeFrame(output: Frames, tick: number, signal: AbortSignal) {
+// Native file operations can stay pending even after their stream receives abort().
+async function interruptible<T>(signal: AbortSignal, start: () => Promise<T>) {
   signal.throwIfAborted();
   let cancel!: () => void;
   const cancelled = new Promise<never>((_, reject) => {
@@ -96,11 +101,7 @@ async function writeFrame(output: Frames, tick: number, signal: AbortSignal) {
   });
   signal.addEventListener("abort", cancel);
   try {
-    const time = stamp(tick);
-    await Promise.race([
-      output.write(tick, time, stamp(tick + 1) - time),
-      cancelled,
-    ]);
+    return await Promise.race([start(), cancelled]);
   } finally {
     signal.removeEventListener("abort", cancel);
   }
@@ -120,8 +121,12 @@ export class OfflineRenderer {
   ) {
     const r = validated(recording, factory.supports);
     const { grid } = plan(r, o, this.textureLimit, this.live);
-    signal.throwIfAborted();
-    const output = await open(grid);
+    const output = await interruptible(signal, async () => {
+      const sink = await open(grid);
+      // Opening can outlive the dialog. Release any encoder that arrived late.
+      if (signal.aborted) await sink.abort();
+      return sink;
+    });
     let sim: Simulation | undefined;
     try {
       signal.throwIfAborted();
@@ -144,13 +149,17 @@ export class OfflineRenderer {
           } else controls.push(scaleControl(e, grid.simN / r.liveGridN));
         }
         sim.step(controls, { ...params, iters: o.jacobiIters ?? params.iters });
-        await writeFrame(output, tick, signal);
+        const time = stamp(tick);
+        await interruptible(signal, () =>
+          output.write(tick, time, stamp(tick + 1) - time),
+        );
         progress?.(tick + 1);
       }
-      signal.throwIfAborted();
-      await output.finish();
+      await interruptible(signal, () => output.finish());
     } catch (error) {
-      await output.abort();
+      const cleanup = output.abort();
+      if (signal.aborted) void cleanup.catch(() => {});
+      else await cleanup;
       throw error;
     } finally {
       sim?.dispose();
