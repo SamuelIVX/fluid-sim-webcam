@@ -86,6 +86,21 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+test("capture follows orientation changes without restarting", async () => {
+  const { tracker, video } = setup();
+  await tracker.start();
+  const worker = workerAt(0);
+  worker.emit({ type: "ready" });
+  video.requestVideoFrameCallback.mock.calls[0]?.[0](10, { mediaTime: 1 });
+  expect(draw).toHaveBeenLastCalledWith(video, 0, 0, 640, 480);
+  worker.emit({ type: "result", landmarks: [], timestampMs: 10 });
+  video.videoWidth = 480;
+  video.videoHeight = 640;
+  video.requestVideoFrameCallback.mock.calls[1]?.[0](50, { mediaTime: 2 });
+  expect(draw).toHaveBeenLastCalledWith(video, 0, 0, 480, 640);
+  tracker.dispose();
+});
+
 test("readyBeforeInference and disposeCapture", async () => {
   const {
     tracker,

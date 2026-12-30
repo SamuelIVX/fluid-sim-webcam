@@ -39,6 +39,9 @@ export class Camera {
     const ctx = surface.getContext("2d");
     if (!ctx) throw new Error("Frame capture unavailable");
     const image = () => {
+      if (surface.width !== video.videoWidth) surface.width = video.videoWidth;
+      if (surface.height !== video.videoHeight)
+        surface.height = video.videoHeight;
       ctx.drawImage(video, 0, 0, surface.width, surface.height);
       return surface.transferToImageBitmap();
     };

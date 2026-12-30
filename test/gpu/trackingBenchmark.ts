@@ -104,6 +104,7 @@ export async function compare(source: string, mode: "worker" | "main") {
       if (gl.getError() !== gl.NO_ERROR || gl.isContextLost())
         throw new Error("GPU frame failed");
     }
+    if (failure) throw new Error(failure);
     const seconds = (performance.now() - started) / 1000;
     intervals.sort((a, b) => a - b);
     return {
