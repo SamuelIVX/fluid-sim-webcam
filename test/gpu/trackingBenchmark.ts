@@ -6,6 +6,7 @@ import { GpuFluidSolver } from "../../src/gpu/GpuFluidSolver";
 import { loadDetector } from "../../src/tracking/detector";
 import { InferenceQueue } from "../../src/tracking/scheduling";
 import type { RequestFrame, Result } from "../../src/tracking/types";
+import { fluidHost } from "../sim/fluidHost";
 
 export async function compare(source: string, mode: "worker" | "main" | "off") {
   const photo = new Image();
@@ -33,7 +34,7 @@ export async function compare(source: string, mode: "worker" | "main" | "off") {
     origin = 0,
     ticks = 0;
   const submitted: number[] = [];
-  const app = new FluidApp(solver, 512, {
+  const app = new FluidApp(fluidHost(solver, 512), {
     discontinuity: (_, missed) => {
       origin += (missed * 1000) / 60;
       if (frames > 0) dropped += missed;

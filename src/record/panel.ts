@@ -1,7 +1,8 @@
 // The live tank is paused during preview and export. Only explicit downloads leave memory.
 import type { FluidApp } from "../app/FluidApp";
+import type { Registry } from "../sim/registry";
 import { diagnostics } from "./diagnostics";
-import { fluidFactory } from "./fluid";
+import { playbackFactory } from "./fluid";
 import { png, video } from "./media";
 import { type OfflineOpts, OfflineRenderer } from "./OfflineRenderer";
 import { type MotionRecording, serialize, validated } from "./serialize";
@@ -23,12 +24,15 @@ function download(json: string, name: string) {
 type Picker = (opts: {
   suggestedName: string;
 }) => Promise<FileSystemFileHandle>;
-export function sessionPanel(live: {
-  fresh: () => FluidApp;
-  canvas: HTMLCanvasElement;
-  grid: () => number;
-  pause: (busy: boolean) => void;
-}) {
+export function sessionPanel(
+  registry: Registry,
+  live: {
+    fresh: () => FluidApp;
+    canvas: HTMLCanvasElement;
+    grid: () => number;
+    pause: (busy: boolean) => void;
+  },
+) {
   const record = get<HTMLButtonElement>("record"),
     load = get<HTMLButtonElement>("load"),
     file = get<HTMLInputElement>("motion-file");
@@ -83,7 +87,7 @@ export function sessionPanel(live: {
     load.disabled = record.disabled = true;
     try {
       const data = JSON.parse(await input.text());
-      saved = validated(data?.recording ?? data);
+      saved = validated(data?.recording ?? data, registry.supports);
       update();
     } catch (error) {
       status.textContent = String(error);
@@ -93,7 +97,7 @@ export function sessionPanel(live: {
     }
   };
   get("save").onclick = () => {
-    if (saved) download(serialize(saved), "motion.json");
+    if (saved) download(serialize(saved, registry.supports), "motion.json");
   };
   const browser = get<HTMLInputElement>("browser-info"),
     gpu = get<HTMLInputElement>("gpu-info");
@@ -180,7 +184,7 @@ export function sessionPanel(live: {
       get("screen").replaceChildren(canvas);
       let start = 0;
       await renderer.render(
-        fluidFactory(canvas, controller),
+        playbackFactory(registry, canvas, controller),
         clip,
         opts,
         async (grid) => {

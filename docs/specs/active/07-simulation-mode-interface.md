@@ -18,10 +18,11 @@ Extract the fluid lifecycle behind Simulation. Route live and recorded inputs th
   - `src/app/FluidApp.ts` (owned by `05`) — refactor to drive a `ModeHost` instead of a hard-wired
     solver. This is a coordinated edit; `05` remains the owner of the fixed-`dt` loop, this spec
     only redirects its target through `ModeHost`.
+  - `src/gpuDemo.ts`, `gpu.html` and `src/style.css` compose the host and generated controls.
+  - `src/record/panel.ts` and `src/record/fluid.ts` inject the registry at the actual Spec 06 playback boundary.
 - Off-limits:
   - `src/gpu/**`, `src/cpu/**` — owned by `01`/`02`; the fluid adapter wraps them, no solver edits.
-  - `src/tracking/**`, `src/record/**` — owned by `03`/`04`/`06`; they must remain unaware of which
-    mode is active (that is the whole point).
+  - Tracking, recording schema, recorder and offline renderer internals remain unchanged.
   - Concrete non-fluid modes — owned by `08`/`09`/`10`.
 
 ## Non-Goals
@@ -70,7 +71,7 @@ One active instance owns its GPU resources. Tracking and recording retain their 
 
 - Pre-Change Baseline: Before edits record the parent SHA, backend and per-tick hashes from cpuGpuParity and sameBackendReplay.
 - Preserved Invariants: Fixed tick order, recorded event timing, field values and public recording schema remain stable.
-- Call-Site Migration: Route FluidApp start, step, render, resize and stop through ModeHost. Pass the registry factory at the OfflineRenderer construction site in FluidApp. Update integration fixtures.
+- Call-Site Migration: Route FluidApp start, step, render, resize and stop through ModeHost. Pass the registry factory to OfflineRenderer in sessionPanel. Update integration fixtures.
 - Rollback Criteria: Revert the adapter and wiring together if any hash differs, replay diverges or disposed resources survive a switch.
 
 ## Design
@@ -83,8 +84,34 @@ Move the call to 05 SplatController.fromSample from FluidApp into FluidSimulatio
 
 ## Current State
 
-- [verified] The [project plan](../../../README.md) assigns this phase to spec 07. This revision contains specifications only.
-- [unverified] Confirm resource counts and parity against the last merged 05/06 implementation.
+- [verified] The production registry contains fluid. Fixture tests cover switch order, seeds, pose continuity, initialization failure, disposal and graphics recovery.
+- [verified] Before and after the refactor, Chromium with ANGLE Vulkan SwiftShader and RG16F, RGBA16F, R16F and R32F targets matched the parent `9d9e2bfe061a874885cbadb45b55500d8cecd87a` at every sampled tick. Relative velocity error was 0.0038295782648437872.
+- [verified] After each of four fluid selections and an in-place resize, Chromium retained seven textures, seven framebuffers and seven programs. All three counts reached zero after stop. M4 Chrome also decoded the 120-frame 2048² export over two seconds.
+- [verified] Spec 06 schema version 1 still accepts its original parameter keys. The second test mode uses an existing key. New mode-specific recording keys will require a separate schema decision before those modes ship.
+
+<details>
+<summary>Parent field hashes in tick order</summary>
+
+The probe used the FNV-1a loop from `compareReplay` over the dye and velocity readback bytes after each completed step. Compare only on the same backend.
+
+`cpuGpuParity` (60 steps, ten per row)
+
+```text
+1011682653 -1408712801 1429414725 -506748006 1799018411 2134716373 962920341 -794515733 -108300482 2021273544
+2007985761 392038081 -638780130 1583127090 1409652908 907839490 -465310356 1362236115 -1970256357 -1080405952
+1732790227 -146256199 -1547098194 -435290232 2016704536 -1799483673 1299253893 1381899167 1917341945 -191030714
+674656853 2043391227 566299431 -469306 -1721994743 1366417371 917376444 -1380506945 362991098 -415089407
+317256316 -1679437906 -538595978 1513544194 128099635 -2078477714 -497933612 -1850961516 -1731619860 -1646364817
+983944662 -473298725 2023073484 1484769173 181941981 721369123 -636613606 1450348258 -1183704711 -1822135375
+```
+
+`sameBackendReplay` (five steps, identical live and in both replays)
+
+```text
+-938224256 1268607316 -2012534329 1079082302 795912011
+```
+
+</details>
 
 ## Tests
 

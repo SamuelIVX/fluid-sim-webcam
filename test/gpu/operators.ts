@@ -1,11 +1,15 @@
 // biome-ignore-all lint/style/noNonNullAssertion: field indices are bounded by the allocated target dimensions.
 // Isolated projection, manual filtering, lifecycle and storage checks.
+
 import { FluidApp } from "../../src/app/FluidApp";
+import { ModeHost } from "../../src/app/ModeHost";
 import { parity } from "../../src/common/params";
 import { makeGrid } from "../../src/cpu/FluidGridCPU";
 import { diffuse, divergence } from "../../src/cpu/solver";
 import { GpuFluidSolver } from "../../src/gpu/GpuFluidSolver";
 import { read } from "../../src/gpu/gl";
+import { createRegistry } from "../../src/sim/registry";
+import { fluidHost } from "../sim/fluidHost";
 
 const config = { simN: 128, canvasW: 128, canvasH: 128 };
 const impulse = {
@@ -133,14 +137,7 @@ export function display() {
   }
 }
 
-export function failedInit(mode: "fallback" | "unsupported" | "compile") {
-  const canvas = document.createElement("canvas");
-  const gl = canvas.getContext("webgl2")!;
-  const status = gl.checkFramebufferStatus.bind(gl);
-  let probes = 0,
-    warnings = 0;
-  const warn = console.warn;
-  console.warn = () => warnings++;
+function watchResources(gl: WebGL2RenderingContext) {
   const textures: WebGLTexture[] = [],
     buffers: WebGLFramebuffer[] = [],
     programs: WebGLProgram[] = [];
@@ -162,6 +159,46 @@ export function failedInit(mode: "fallback" | "unsupported" | "compile") {
     programs.push(p);
     return p;
   };
+  return () => [
+    textures.filter((t) => gl.isTexture(t)).length,
+    buffers.filter((b) => gl.isFramebuffer(b)).length,
+    programs.filter((p) => gl.isProgram(p)).length,
+  ];
+}
+
+export function switchResources() {
+  const canvas = document.createElement("canvas");
+  const gl = canvas.getContext("webgl2")!;
+  const counts = watchResources(gl);
+  const host = new ModeHost(createRegistry(), gl, config);
+  const snapshots: number[][] = [];
+  try {
+    for (let i = 0; i < 4; i++) {
+      host.select("fluid", i);
+      host.intro();
+      host.render();
+      snapshots.push(counts());
+    }
+    const mode = host.mode;
+    host.resize({ simN: 64, canvasW: 80, canvasH: 40 });
+    if (mode !== host.mode || canvas.width !== 80 || canvas.height !== 40)
+      throw new Error("Resize replaced the mode or ignored the dimensions");
+    snapshots.push(counts());
+  } finally {
+    host.stop();
+  }
+  return { snapshots, remaining: counts() };
+}
+
+export function failedInit(mode: "fallback" | "unsupported" | "compile") {
+  const canvas = document.createElement("canvas");
+  const gl = canvas.getContext("webgl2")!;
+  const status = gl.checkFramebufferStatus.bind(gl);
+  let probes = 0,
+    warnings = 0;
+  const warn = console.warn;
+  console.warn = () => warnings++;
+  const counts = watchResources(gl);
   gl.checkFramebufferStatus = (target) => {
     probes++;
     if (mode === "unsupported" || (mode === "fallback" && probes === 6))
@@ -192,10 +229,7 @@ export function failedInit(mode: "fallback" | "unsupported" | "compile") {
     warnings,
     error,
     fallback,
-    leaked:
-      textures.some((t) => gl.isTexture(t)) ||
-      buffers.some((b) => gl.isFramebuffer(b)) ||
-      programs.some((p) => gl.isProgram(p)),
+    leaked: counts().some((n) => n > 0),
   };
 }
 
@@ -289,7 +323,7 @@ export function schedules() {
   function run(hz: number) {
     const solver = new GpuFluidSolver(document.createElement("canvas"), config);
     try {
-      const app = new FluidApp(solver, 128);
+      const app = new FluidApp(fluidHost(solver, 128));
       app.frame(0);
       app.source(0, "camera");
       for (const ms of [1, 1000 / 60, 27, 55, 77])

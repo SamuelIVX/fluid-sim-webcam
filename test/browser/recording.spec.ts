@@ -28,7 +28,15 @@ test("diagnosticDownload is opt-in and reloads the recorded motion locally", asy
 }) => {
   await page.locator("#record").click();
   await expect(page.locator("#clear")).toBeDisabled();
-  await page.locator("#radius").fill("1.5");
+  await expect(page.getByRole("combobox", { name: "Mode" })).toHaveValue(
+    "fluid",
+  );
+  await page.getByRole("slider", { name: "Radius" }).fill("1.5");
+  const retention = page.getByRole("slider", { name: "Retention" });
+  await retention.fill("98.5");
+  await expect(retention).toHaveAttribute("aria-valuetext", "98.5%");
+  const before = await page.locator("#tick").textContent();
+  await expect(page.locator("#tick")).not.toHaveText(before ?? "");
   await expect(page.locator("#tick")).toHaveText(/Tick [1-9]\d+/);
   await page.locator("#record").click();
   const motion = validated(await download(page, "#save"));
@@ -38,6 +46,9 @@ test("diagnosticDownload is opt-in and reloads the recorded motion locally", asy
       key: "radiusFrac",
       value: 0.015,
     }),
+  );
+  expect(motion.events).toContainEqual(
+    expect.objectContaining({ kind: "setting", key: "decay", value: 0.985 }),
   );
   const requests: string[] = [];
   page.on("request", (r) => requests.push(r.url()));

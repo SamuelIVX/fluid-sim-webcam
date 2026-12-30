@@ -2,11 +2,13 @@
 
 import { strFromU8, unzipSync } from "fflate";
 import { BlobSource, Input, VideoSampleSink, WEBM } from "mediabunny";
-import { fluidFactory } from "../../src/record/fluid";
+import { playbackFactory } from "../../src/record/fluid";
 import { png, video } from "../../src/record/media";
 import { OfflineRenderer } from "../../src/record/OfflineRenderer";
+import { createRegistry } from "../../src/sim/registry";
 import { clip } from "../record/fixture";
 export async function renderFrames(format: "png" | "webm", large: boolean) {
+  const registry = createRegistry();
   const root = await navigator.storage.getDirectory();
   const name = crypto.randomUUID();
   const handle = await root.getFileHandle(name, { create: true });
@@ -24,7 +26,7 @@ export async function renderFrames(format: "png" | "webm", large: boolean) {
   const start = performance.now();
   try {
     await renderer.render(
-      fluidFactory(canvas, abort),
+      playbackFactory(registry, canvas, abort),
       clip(ticks, n),
       { gridScale: scale, canvasScale: scale, tickRate: 60, output: format },
       (grid) =>

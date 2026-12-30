@@ -179,6 +179,12 @@ a {
   align-items: center;
   margin-top: 1.1rem;
 }
+#simulation {
+  grid-column: 2 / -1;
+}
+.paint[hidden] {
+  display: none;
+}
 .paint select,
 .paint input {
   margin: 0;

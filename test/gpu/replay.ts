@@ -1,11 +1,14 @@
 // Sample actual GPU dye and velocity after each completed step without touching production draws.
+
 import { FluidApp } from "../../src/app/FluidApp";
+import { ModeHost } from "../../src/app/ModeHost";
 import { brush } from "../../src/app/SplatController";
 import { GpuFluidSolver } from "../../src/gpu/GpuFluidSolver";
 import { read } from "../../src/gpu/gl";
-import { fluidFactory } from "../../src/record/fluid";
+import { playbackFactory } from "../../src/record/fluid";
 import { OfflineRenderer } from "../../src/record/OfflineRenderer";
 import { validated } from "../../src/record/serialize";
+import { createRegistry } from "../../src/sim/registry";
 
 export async function compareReplay() {
   const grid = { simN: 64, canvasW: 64, canvasH: 64 };
@@ -21,9 +24,15 @@ export async function compareReplay() {
     }
     hashes.push(hash);
   };
-  const solver = new GpuFluidSolver(document.createElement("canvas"), grid);
+  const gl = document
+    .createElement("canvas")
+    .getContext("webgl2", { alpha: false, antialias: false, depth: false });
+  if (!gl) throw new Error("WebGL2 unavailable");
+  const registry = createRegistry();
+  const host = new ModeHost(registry, gl, grid);
   try {
-    const app = new FluidApp(solver, 64);
+    const app = new FluidApp(host);
+    app.select("fluid", 0);
     app.record(64, 64, 30);
     app.frame(0);
     app.source(1, "camera");
@@ -52,7 +61,11 @@ export async function compareReplay() {
     const replays = [];
     for (const delay of [0, 15]) {
       const abort = new AbortController();
-      const factory = fluidFactory(document.createElement("canvas"), abort);
+      const factory = playbackFactory(
+        registry,
+        document.createElement("canvas"),
+        abort,
+      );
       await new OfflineRenderer(2048, grid).render(
         factory,
         r,
@@ -70,7 +83,7 @@ export async function compareReplay() {
     }
     return { live, replays };
   } finally {
-    solver.dispose();
+    host.stop();
     GpuFluidSolver.prototype.step = step;
   }
 }
