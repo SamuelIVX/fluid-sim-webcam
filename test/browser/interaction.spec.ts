@@ -3,34 +3,48 @@ import { expect, type Page, test } from "@playwright/test";
 
 async function tank(page: Page) {
   await page.addInitScript(() => {
-    const gl = WebGL2RenderingContext.prototype,
-      draw = gl.drawArrays,
-      bind = gl.bindFramebuffer;
-    // Track the draw target without synchronizing every solver pass with the GPU.
-    const offscreen = new WeakSet<WebGL2RenderingContext>();
-    gl.bindFramebuffer = function (target, buffer) {
-      bind.call(this, target, buffer);
-      if (target === this.READ_FRAMEBUFFER) return;
-      if (buffer) offscreen.add(this);
-      else offscreen.delete(this);
-    };
-    gl.drawArrays = function (...args) {
-      draw.apply(this, args);
-      if (this.drawingBufferWidth !== 768 || offscreen.has(this)) return;
-      const pixel = new Uint8Array(4);
-      this.readPixels(384, 384, 1, 1, this.RGBA, this.UNSIGNED_BYTE, pixel);
-      Reflect.set(window, "rgb", Array.from(pixel.slice(0, 3)));
-      this.readPixels(576, 384, 1, 1, this.RGBA, this.UNSIGNED_BYTE, pixel);
-      Reflect.set(window, "handRed", pixel[0]);
-    };
+    // Advance the studio on demand. Keep native input, video and worker clocks.
+    // Continuous SwiftShader draws can otherwise advance or discard ticks while
+    // Playwright is waiting for the renderer to return control.
+    let pending: FrameRequestCallback[] = [];
+    window.requestAnimationFrame = (callback) => pending.push(callback);
+    function frame(ms: number) {
+      const callbacks = pending;
+      pending = [];
+      for (const callback of callbacks) callback(ms);
+    }
+    let last = 0;
+    let pointerTime = 0;
+    window.addEventListener("pointermove", (event) => {
+      if (event.buttons === 1 && event.target instanceof HTMLCanvasElement)
+        pointerTime = event.timeStamp;
+    });
+    Object.assign(window, {
+      paintTick() {
+        // Use the drag timestamp even if the test driver resumes much later.
+        const now = Math.max(last, pointerTime || performance.now());
+        pointerTime = 0;
+        frame(now);
+        last = now + 1000 / 60;
+        frame(last);
+        const gl = document.querySelector("canvas")?.getContext("webgl2");
+        if (!gl) throw new Error("Missing drawing context");
+        const redAt = (x: number) => {
+          const pixel = new Uint8Array(4);
+          gl.readPixels(x, 384, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+          return pixel[0];
+        };
+        return { center: redAt(384), hand: redAt(576) };
+      },
+    });
   });
   await page.goto("./gpu.html");
   await page.locator("#clear").click();
   await page.locator("#scheme").selectOption("fixed");
   await page.locator("#radius").fill("3");
 }
-const red = (page: Page) =>
-  page.evaluate(() => Reflect.get(window, "rgb")?.[0]);
+const paintTick = (page: Page) =>
+  page.evaluate(() => Reflect.get(window, "paintTick")());
 async function draw(page: Page) {
   const canvas = page.locator("canvas");
   const rect = await canvas.boundingBox();
@@ -39,19 +53,8 @@ async function draw(page: Page) {
     y = rect.y + rect.height / 2;
   await page.mouse.move(x - rect.width * 0.04, y);
   await page.mouse.down();
-  // Exercise a real drag across the probe, including on low-cadence renderers.
   await page.mouse.move(x, y, { steps: 6 });
-  let offset = 1;
-  await expect
-    .poll(
-      async () => {
-        await page.mouse.move(x + offset, y);
-        offset = -offset;
-        return red(page);
-      },
-      { intervals: [50] },
-    )
-    .toBeGreaterThan(100);
+  expect((await paintTick(page)).center).toBeGreaterThan(100);
   await page.mouse.up();
   await expect(page.locator("#mode")).toHaveText("Pointer");
 }
@@ -106,10 +109,9 @@ for (const slow of [false, true]) {
       await expect(page.locator("video")).toBeVisible();
       if (!slow) {
         await expect(page.locator("#mode")).toHaveText("Index finger");
-        await expect
-          .poll(() => page.evaluate(() => Reflect.get(window, "handRed")))
-          .toBeGreaterThan(100);
-        expect(await red(page)).toBe(0);
+        const pixels = await paintTick(page);
+        expect(pixels.hand).toBeGreaterThan(100);
+        expect(pixels.center).toBe(0);
       }
       await draw(page);
       await page.locator("#camera").click();
