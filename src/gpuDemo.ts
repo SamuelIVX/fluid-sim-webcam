@@ -24,8 +24,12 @@ const scheme = element<HTMLSelectElement>("scheme"),
   simulation = element<HTMLSelectElement>("simulation");
 const preset = element<HTMLSelectElement>("preset");
 for (const p of presets) preset.add(new Option(p.name, p.name));
-function syncPreset() {
+function syncSliderFeedback() {
   const settings = app.settings;
+  element("warning").textContent =
+    "maxDepth" in settings && settings.maxDepth === 9
+      ? "Depth 9 exceeds the plant budget. Growth stops at 8."
+      : "";
   if ("feed" in settings)
     preset.value =
       presets.find((p) => p.feed === settings.feed && p.kill === settings.kill)
@@ -100,7 +104,7 @@ function sliders() {
         ? "Drag or move your finger to seed a pattern. Adjust Feed and Kill to change how it grows."
         : "Drag to paint with a mouse, pen or touch. Faster strokes make brighter ink.";
   clear.textContent = app.host.id !== "fluid" ? "Reset" : "Clear";
-  syncPreset();
+  syncSliderFeedback();
   const panel = element("parameters");
   panel.replaceChildren();
   for (const spec of app.host.mode.paramSpec) {
@@ -138,11 +142,7 @@ function sliders() {
         return;
       }
       showValue();
-      syncPreset();
-      element("warning").textContent =
-        plant && "maxDepth" in app.settings && app.settings.maxDepth === 9
-          ? "Depth 9 exceeds the plant budget. Growth stops at 8."
-          : "";
+      syncSliderFeedback();
     };
     showValue();
     panel.append(label, field, value);
@@ -247,7 +247,6 @@ function state(event: "lost" | "failed" | "ready", error?: unknown) {
     settingsMode = app.host.id;
     sliders();
     ink();
-    element("warning").textContent = "";
     show();
   }
   sync();
