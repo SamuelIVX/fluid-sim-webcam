@@ -10,7 +10,7 @@ Choose **Physarum** to steer a million agents through their own trails. Hold you
 
 Choose **L-system** to grow a branching plant. Raise your index finger to add branches. Spread your thumb and index finger to open the angle, or bring them together to narrow it. Drag up or down with a mouse, pen or touch to change depth at the last angle. The six sliders set the ranges for spread, angle and depth. Growth stops at depth 8 to stay within the geometry budget.
 
-The [CPU demo](https://samuelivx.github.io/fluid-sim-webcam/) lets you inspect the solver fields and preview tracking. Hand drawing runs on the WebGL2 page.
+The [CPU demo](https://samuelivx.github.io/fluid-sim-webcam/) lets you inspect the solver fields and preview tracking. Choose **CPU** or **WebGL2** in the header to start a fresh simulation. Hand drawing runs on WebGL2. Use **Save JSON** before switching to keep a recording.
 
 ## Record and replay
 
@@ -59,10 +59,11 @@ TypeScript keeps camera, presentation and export in one browser application. Web
 - [09 · Physarum trail networks](docs/specs/active/09-physarum-mode.md)
 - [10 · L-system branching art](docs/specs/active/10-lsystem-mode.md)
 - [11 · Field diagnostics, benchmarks and demonstration](docs/specs/active/11-evidence-artifact.md)
+- [12 · Green theme and engine navigation](docs/specs/active/12-green-engine-switch.md)
 
 ```text
     ┌→ 01 → 02 ─┐
-00 ─┤           ├→ 05 → 06 ┬→ 11 (v1 evidence)
+00 ─┤           ├→ 05 → 06 ┬→ 11 (v1 evidence), 12 (navigation)
     └→ 03 → 04 ─┘          └→ 07 → 08, 09, 10 (independent)
 ```
 

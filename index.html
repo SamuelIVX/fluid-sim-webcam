@@ -3,27 +3,36 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="theme-color" content="#081123">
+    <meta name="theme-color" content="#091519">
+    <link rel="icon" href="%BASE_URL%swirl.svg" type="image/svg+xml">
     <title>Fluid Sim Webcam · CPU flow lab</title>
     <link rel="stylesheet" href="/src/style.css">
     <script type="module" src="/src/main.ts"></script>
   </head>
-  <body>
+  <body class="lab">
     <main>
-      <header><strong>Fluid Sim Webcam</strong><a href="./gpu.html">Draw with your hand ↗</a></header>
+      <header>
+        <strong><img src="%BASE_URL%swirl.svg" alt="" width="32" height="32">Fluid Sim Webcam</strong>
+        <nav aria-label="Simulation engine">
+          <span aria-current="page">CPU</span>
+          <a href="./gpu.html">WebGL2</a>
+        </nav>
+      </header>
       <section aria-labelledby="title">
         <div>
-          <small>01 / CPU reference</small>
+          <small>Field explorer</small>
           <h1 id="title">Ink flow</h1>
           <p>Drag across the tank to stir the ink. Pause to compare fields at the same instant.</p>
-          <label for="view">Display field</label>
-          <select id="view">
-            <option value="dye">Dye</option>
-            <option value="speed">Speed</option>
-            <option value="before">Divergence before projection</option>
-            <option value="after">Divergence after projection</option>
-            <option value="pressure">Pressure</option>
-          </select>
+          <div>
+            <label for="view">Display field</label>
+            <select id="view">
+              <option value="dye">Dye</option>
+              <option value="speed">Speed</option>
+              <option value="before">Divergence before projection</option>
+              <option value="after">Divergence after projection</option>
+              <option value="pressure">Pressure</option>
+            </select>
+          </div>
           <div class="controls">
             <button type="button" id="pause">Pause</button>
             <button type="button" id="stir">Stir</button>
@@ -32,7 +41,7 @@
           <p id="scale">Brighter blue shows more dye.</p>
           <div class="tracking">
             <strong>Hand tracking preview</strong>
-            <p id="privacy">Check up to two hands. Video stays on this device. We don’t record video or save hand movements. Use the mouse to stir the ink.</p>
+            <p id="privacy">Check up to two hands. Video stays on this device. We don’t record video or save hand movements. Switch to WebGL2 to draw with your hand.</p>
             <button type="button" id="camera" aria-describedby="privacy">Enable camera</button>
             <p id="camera-status" role="status">Camera off.</p>
             <video muted playsinline hidden aria-label="Mirrored camera preview"></video>
@@ -44,7 +53,7 @@
           <figcaption><span>128 × 128 · Gauss–Seidel × 20</span><span id="tick"></span></figcaption>
         </figure>
       </section>
-      <footer><a href="./gpu.html">WebGL2 demo ↗</a> · <output id="status">Checking WebGL2…</output> CPU mode runs without a camera. <a href="https://github.com/SamuelIVX/fluid-sim-webcam#readme">Project specifications ↗</a></footer>
+      <footer><output id="status">Checking WebGL2…</output> CPU mode runs without a camera.</footer>
     </main>
   </body>
 </html>

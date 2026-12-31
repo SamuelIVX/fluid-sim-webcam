@@ -44,11 +44,23 @@ export function sessionPanel(
   const gl = () => live.canvas.getContext("webgl2");
   let ready = false;
   let saved: MotionRecording | undefined;
+  let unsaved = false;
   let session: FluidApp | undefined;
   let job: AbortController | undefined;
   // New contexts per replay can evict the live tank before garbage collection.
   let playback: HTMLCanvasElement | undefined;
+  // A native unload prompt also covers Back and leaves modified link clicks alone.
+  function warnBeforeLeaving(event: BeforeUnloadEvent) {
+    event.preventDefault();
+    event.returnValue = true;
+  }
+  function syncLeaveWarning() {
+    if (session || unsaved)
+      window.addEventListener("beforeunload", warnBeforeLeaving);
+    else window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }
   function update() {
+    syncLeaveWarning();
     record.textContent = session ? "Stop recording" : "Record";
     record.setAttribute("aria-pressed", String(!!session));
     load.disabled = !!session;
@@ -61,7 +73,11 @@ export function sessionPanel(
   }
   function stop() {
     if (!session) return;
-    saved = session.recorder.stop() ?? saved;
+    const clip = session.recorder.stop();
+    if (clip) {
+      saved = clip;
+      unsaved = true;
+    }
     session = undefined;
     update();
     live.pause(false);
@@ -89,6 +105,7 @@ export function sessionPanel(
     try {
       const data = JSON.parse(await input.text());
       saved = validated(data?.recording ?? data, registry.supports);
+      unsaved = false;
       update();
     } catch (error) {
       status.textContent = String(error);
@@ -97,8 +114,13 @@ export function sessionPanel(
       record.disabled = !ready;
     }
   };
+  function saveMotion(json: string, name: string) {
+    download(json, name);
+    unsaved = false;
+    syncLeaveWarning();
+  }
   get("save").onclick = () => {
-    if (saved) download(serialize(saved, registry.supports), "motion.json");
+    if (saved) saveMotion(serialize(saved, registry.supports), "motion.json");
   };
   const browser = get<HTMLInputElement>("browser-info"),
     gpu = get<HTMLInputElement>("gpu-info");
@@ -124,7 +146,7 @@ export function sessionPanel(
   get("diagnostics").onclick = () => {
     const { revision, device } = metadata();
     if (saved)
-      download(
+      saveMotion(
         JSON.stringify(diagnostics(saved, revision, device)),
         "diagnostics.json",
       );

@@ -3,17 +3,24 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="theme-color" content="#081123">
+    <meta name="theme-color" content="#091519">
+    <link rel="icon" href="%BASE_URL%swirl.svg" type="image/svg+xml">
     <title>Fluid Sim Webcam · WebGL2 flow lab</title>
     <link rel="stylesheet" href="/src/style.css">
     <script type="module" src="/src/gpuDemo.ts"></script>
   </head>
   <body class="studio">
     <main>
-      <header><strong>Fluid Sim Webcam</strong><a href="./">CPU demo ↗</a></header>
+      <header>
+        <strong><img src="%BASE_URL%swirl.svg" alt="" width="32" height="32">Fluid Sim Webcam</strong>
+        <nav aria-label="Simulation engine">
+          <a href="./">CPU</a>
+          <span aria-current="page">WebGL2</span>
+        </nav>
+      </header>
       <section aria-labelledby="title">
         <div>
-          <small>10 / WebGL2</small>
+          <small>Interactive simulations</small>
           <h1 id="title">Ink studio</h1>
           <p id="guide">Drag to paint with a mouse, pen or touch. Faster strokes make brighter ink.</p>
           <div class="controls">
@@ -48,7 +55,7 @@
           </div>
           <details id="session">
             <summary>Record &amp; replay</summary>
-            <p>Record starts a fresh tank. Motion includes strokes, settings and tracked hand points. No camera video is saved.</p>
+            <p>Record starts a fresh tank. Motion includes strokes, settings and tracked hand points. No camera video is saved. Save JSON before switching engines to keep your motion.</p>
             <div class="controls">
               <button id="record" type="button">Record</button>
               <button id="load" type="button">Open JSON</button>

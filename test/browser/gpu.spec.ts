@@ -16,7 +16,7 @@ test("GPU demo supports single stepping and returning to the CPU", async ({
   await expect(page.locator("#tick")).toHaveText("Tick 2");
   await page.locator("#pause").click();
   await expect(page.locator("#tick")).not.toHaveText("Tick 2");
-  await page.getByText("CPU demo", { exact: false }).click();
+  await page.getByRole("link", { name: "CPU" }).click();
   await expect(page.locator("h1")).toHaveText("Ink flow");
 });
 test("missing float targets show a retry action", async ({ page }) => {
@@ -29,6 +29,8 @@ test("missing float targets show a retry action", async ({ page }) => {
   await expect(page.locator("#retry")).toBeVisible();
   await expect(page.locator("#pause")).toBeDisabled();
   await expect(page.locator("output")).toContainText("unavailable");
+  await page.getByRole("link", { name: "CPU" }).click();
+  await expect(page.locator("h1")).toHaveText("Ink flow");
 });
 
 async function restoreContext(page: Page) {
