@@ -1,13 +1,26 @@
-/* The tank shares its midnight background with the controls. */
+/* Shared ink palette for the field explorer and studio. */
 :root {
   color-scheme: dark;
-  background: #0e1b30;
-  color: #eef7ff;
+  --ink: #091519;
+  --glow: #175454;
+  --text: #edf9f6;
+  --muted: #c3d9d7;
+  --accent: #90f2db;
+  --control: #133235;
+  --edge: #81b8b0;
+  --line: #416262;
+  --recording: #ffa8be;
+  background: var(--ink);
+  color: var(--text);
   font-family: system-ui, sans-serif;
-  --ice: #89e5ff;
-  --line: #39516e;
 }
 body {
+  background: radial-gradient(
+    ellipse at 100% 36%,
+    var(--glow),
+    transparent 58%
+  );
+  accent-color: var(--accent);
   margin: 0;
 }
 main {
@@ -33,10 +46,70 @@ footer {
 }
 header {
   border-bottom: 1px solid var(--line);
+  padding-block: 1rem;
+}
+header strong {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 1rem;
+}
+a {
+  color: var(--accent);
+  text-underline-offset: 0.25em;
+}
+nav {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: 0.95rem;
+}
+nav > * {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+  flex: 1;
+  min-width: 4rem;
+  font-weight: 600;
+  border-radius: 0.65rem;
+  text-decoration: none;
+}
+nav [aria-current] {
+  background: var(--accent);
+  color: var(--ink);
+}
+nav [aria-current]::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+nav a:focus-visible {
+  outline-offset: -3px;
+}
+@media (forced-colors: active) {
+  nav [aria-current] {
+    outline: 2px solid CanvasText;
+  }
+}
+@media (max-width: 32rem) {
+  nav {
+    width: 100%;
+    font-size: 0.9rem;
+  }
+  nav > * {
+    padding-inline: 0.35rem;
+  }
 }
 footer {
   border-top: 1px solid var(--line);
-  color: #b4c8de;
+  color: var(--muted);
 }
 section {
   display: grid;
@@ -57,14 +130,14 @@ canvas {
   border: 1px solid var(--line);
   border-radius: 1rem;
   cursor: crosshair;
-  background: #081123;
+  background: var(--ink);
 }
 figcaption,
 small {
   font:
     0.82rem ui-monospace,
     monospace;
-  color: var(--ice);
+  color: var(--accent);
 }
 figcaption {
   margin-top: 0.8rem;
@@ -77,7 +150,7 @@ h1 {
   margin: 0.14em 0;
 }
 p {
-  color: #c7d9ec;
+  color: var(--muted);
   line-height: 1.6;
   max-width: 36ch;
   margin: 0 0 2rem;
@@ -88,10 +161,10 @@ label {
 }
 select,
 button {
-  background: #192f4b;
+  background: var(--control);
   color: inherit;
   font: inherit;
-  border: 1px solid #577391;
+  border: 1px solid var(--edge);
   border-radius: 0.6rem;
   padding: 0.75rem;
   cursor: pointer;
@@ -104,25 +177,28 @@ button {
   flex: 1;
 }
 #pause {
-  color: #081123;
-  background: var(--ice);
-  border-color: var(--ice);
+  color: var(--ink);
+  background: var(--accent);
+  border-color: var(--accent);
   font-weight: 650;
 }
-button:hover,
-select:hover {
-  filter: brightness(1.25);
+@media (hover: hover) {
+  button:enabled:hover,
+  select:enabled:hover {
+    border-color: var(--accent);
+    filter: brightness(1.12);
+  }
+  nav a:hover {
+    background: var(--control);
+    text-decoration: underline;
+  }
 }
 #scale {
   font-size: 0.9rem;
   margin: 1rem 0 0;
 }
-a {
-  color: var(--ice);
-  text-underline-offset: 0.25em;
-}
 :focus-visible {
-  outline: 3px solid var(--ice);
+  outline: 3px solid var(--accent);
   outline-offset: 4px;
 }
 @media (max-width: 46rem) {
@@ -159,7 +235,7 @@ a {
   width: 100%;
   max-height: 11rem;
   transform: scaleX(-1);
-  background: #081123;
+  background: var(--ink);
   border-radius: 0.6rem;
 }
 
@@ -195,35 +271,35 @@ a {
   min-width: 0;
   width: 100%;
   box-sizing: border-box;
-  accent-color: var(--ice);
   cursor: pointer;
 }
 .paint input[type="color"] {
   height: 2.75rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: 0.5rem;
   background: none;
 }
 .paint span {
   font-size: 0.85rem;
   text-align: right;
-  color: var(--ice);
+  color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
 #warning:empty {
   display: none;
 }
 @media (max-width: 46rem) {
-  .studio section > div {
+  section > div {
     display: contents;
   }
-  .studio h1,
-  .studio section > div > p,
+  section h1,
+  section > div > p,
   .studio .tracking,
-  .studio .paint {
+  .studio .paint,
+  .lab #scale {
     margin: 0;
   }
-  .studio figure {
+  section > figure {
     grid-row: 4;
   }
 }
@@ -235,7 +311,7 @@ a {
 #session summary {
   cursor: pointer;
   padding: 0.85rem 0;
-  color: var(--ice);
+  color: var(--accent);
   font-weight: 650;
 }
 #session p,
@@ -250,21 +326,21 @@ a {
 }
 #session:has(#record[aria-pressed="true"]) > summary::after {
   content: " • Recording";
-  color: #ffa8be;
+  color: var(--recording);
 }
 #clip-tools label {
   display: inline-block;
   margin: 0.8rem 0.3rem 0 0;
 }
 #playback {
-  background: #0e1b30;
+  background: var(--ink);
   color: inherit;
   border: 1px solid var(--line);
   border-radius: 1rem;
   width: min(80vw, 68vh);
 }
 #playback::backdrop {
-  background: #020815cc;
+  background: #020b0ccc;
 }
 #playback canvas {
   cursor: default;
