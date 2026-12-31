@@ -2,6 +2,7 @@
 
 import * as v from "valibot";
 import { centerCount } from "../app/SplatController";
+import { checkPlant } from "../lsystem/pose";
 import { checkChemistry } from "../sim/modes/chemistry";
 
 import { checkSwarm } from "../sim/modes/swarm";
@@ -47,8 +48,17 @@ const agents = v.strictObject({
   diffuse: v.number(),
   decay: v.number(),
 });
+const plant = v.strictObject({
+  minAngle: v.number(),
+  maxAngle: v.number(),
+  minSpread: v.number(),
+  maxSpread: v.number(),
+  minDepth: v.number(),
+  maxDepth: v.number(),
+});
 const settingsSchema = v.lazy((input) => {
   if (input && typeof input === "object") {
+    if ("minAngle" in input) return plant;
     if ("count" in input) return agents;
     if ("du" in input) return chemical;
   }
@@ -65,7 +75,12 @@ const event = v.variant("kind", [
   v.strictObject({
     ...time,
     kind: v.literal("setting"),
-    key: v.union([v.keyof(parameters), v.keyof(chemical), v.keyof(agents)]),
+    key: v.union([
+      v.keyof(parameters),
+      v.keyof(chemical),
+      v.keyof(agents),
+      v.keyof(plant),
+    ]),
     value: v.unknown(),
   }),
   v.strictObject({
@@ -84,7 +99,7 @@ const event = v.variant("kind", [
   }),
 ]);
 const schema = v.strictObject({
-  schemaVersion: v.picklist([1, 2, 3]),
+  schemaVersion: v.picklist([1, 2, 3, 4]),
   tickRate: v.literal(60),
   captureFps: positive,
   liveGridN: axis,
@@ -105,21 +120,34 @@ export type Control = Extract<MotionEvent, { kind: "control" }>;
 export type ModeParameters = MotionRecording["params"];
 export type SettingKey = Extract<MotionEvent, { kind: "setting" }>["key"];
 const supported = (mode: string): boolean =>
-  mode === "fluid" || mode === "grayscott" || mode === "physarum";
+  mode === "fluid" ||
+  mode === "grayscott" ||
+  mode === "physarum" ||
+  mode === "lsystem";
 
+export function includesMode(
+  r: Pick<MotionRecording, "mode" | "events">,
+  id: string,
+) {
+  return (
+    r.mode === id || r.events.some((e) => e.kind === "mode" && e.mode === id)
+  );
+}
 export function recordingVersion(r: Pick<MotionRecording, "mode" | "events">) {
-  const includes = (id: string) =>
-    r.mode === id || r.events.some((e) => e.kind === "mode" && e.mode === id);
-  return includes("physarum") ? 3 : includes("grayscott") ? 2 : 1;
+  if (includesMode(r, "lsystem")) return 4;
+  return includesMode(r, "physarum") ? 3 : includesMode(r, "grayscott") ? 2 : 1;
 }
 export function validateMode(mode: string, p: ModeParameters, path: string) {
+  const isPlant = "minAngle" in p;
   const isSwarm = "count" in p,
     isChemical = "du" in p;
   if (
+    isPlant !== (mode === "lsystem") ||
     isSwarm !== (mode === "physarum") ||
     isChemical !== (mode === "grayscott")
   )
     throw new Error(`${path}.params do not match ${mode}`);
+  if (isPlant) checkPlant(p, path);
   if (isSwarm) checkSwarm(p, path);
   if (isChemical) checkChemistry(p, path);
 }
@@ -158,7 +186,10 @@ export function validated(input: unknown, supports = supported) {
       params = e.params;
     } else if (e.kind === "setting") {
       const updated = { ...params, [e.key]: e.value };
-      if ("count" in params) {
+      if ("minAngle" in params) {
+        params = check(plant, updated, path);
+        checkPlant(params, path);
+      } else if ("count" in params) {
         params = check(agents, updated, path);
         checkSwarm(params, path);
       } else if ("du" in params) {

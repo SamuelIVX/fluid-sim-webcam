@@ -2,6 +2,7 @@
 
 import { LiveClock } from "../common/LiveClock";
 import { parity } from "../common/params";
+import { checkPlant, plantDefaults } from "../lsystem/pose";
 import { Recorder } from "../record/Recorder";
 import {
   type ModeParameters,
@@ -36,11 +37,13 @@ export class FluidApp {
     this.host.select(id, seed);
     this.params = structuredClone(
       params ??
-        (id === "grayscott"
-          ? chemicalDefaults
-          : id === "physarum"
-            ? swarmDefaults
-            : defaults),
+        (id === "lsystem"
+          ? plantDefaults
+          : id === "grayscott"
+            ? chemicalDefaults
+            : id === "physarum"
+              ? swarmDefaults
+              : defaults),
     );
     if (!params)
       for (const spec of this.host.mode.paramSpec)
@@ -98,7 +101,9 @@ export class FluidApp {
       value > spec.max
     )
       throw new RangeError(`Invalid parameter: ${key}`);
-    this.update({ ...this.params, [key]: value });
+    const next = { ...this.params, [key]: value };
+    if ("minAngle" in next) checkPlant(next);
+    this.update(next);
   }
   configure(config: SplatConfig, decay: number) {
     if (!("solver" in this.params))

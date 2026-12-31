@@ -85,7 +85,7 @@ test("agentLifecycle replays mixed modes and releases feedback, buffers and targ
 }) => {
   await page.goto("./");
   const r = await page.evaluate(async () =>
-    (await import("./chemistry.ts" as string)).chemicalLifecycle(true),
+    (await import("./chemistry.ts" as string)).modeLifecycle("physarum"),
   );
   expect(r.version).toBe(3);
   expect(r.matches).toEqual([true, true, true, true]);

@@ -326,3 +326,44 @@ test("a Fluid recording switched into Physarum reopens as version 3", async ({
   await page.locator("#replay").click();
   await expect(status).toHaveText("Replay complete.", { timeout: 30000 });
 });
+test("L-system ranges reject collapsed bounds and reopen a version 4 recording", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.locator("#simulation").selectOption("lsystem");
+  await expect(page.locator("#parameters input")).toHaveCount(6);
+  await expect(page.locator("#ink")).toBeHidden();
+  await expect(page.locator("#patterns")).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+  await page.locator("#minDepth").fill("6");
+  await expect(page.locator("#minDepth")).toHaveValue("2");
+  await expect(page.locator("#warning")).toContainText("minimum");
+  await page.locator("#maxDepth").fill("9");
+  await expect(page.locator("#warning")).toContainText("Growth stops at 8");
+  await page.locator("#maxDepth").fill("6");
+  await page.locator("#minSpread").fill("5");
+  await page.locator("#minAngle").fill("15");
+  await page.locator("#record").click();
+  await page.locator("#maxDepth").fill("7");
+  const tick = page.locator("#tick");
+  await expect(tick).not.toHaveText(await tick.innerText());
+  await page.locator("#record").click();
+  const saved = validated(await download(page, "#save"));
+  expect(saved).toMatchObject({
+    schemaVersion: 4,
+    mode: "lsystem",
+    params: { minAngle: 15, minSpread: 0.05, minDepth: 2 },
+  });
+  expect(saved.events).toContainEqual(
+    expect.objectContaining({ kind: "setting", key: "maxDepth", value: 7 }),
+  );
+  await page.reload();
+  await page.locator("#session > summary").click();
+  await load(page, saved);
+  const status = page.locator("#session-status");
+  await expect(status).toContainText(`${saved.totalTicks} ticks`);
+  await page.locator("#replay").click();
+  await expect(status).toHaveText("Replay complete.", { timeout: 30000 });
+});

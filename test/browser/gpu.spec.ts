@@ -1,6 +1,6 @@
 // Exercise the production GPU page, including graceful capability failure.
 
-import { expect, type Request, test } from "@playwright/test";
+import { expect, type Page, type Request, test } from "@playwright/test";
 import { measure, withinBudget } from "../assetBudget";
 
 test("GPU demo supports single stepping and returning to the CPU", async ({
@@ -31,12 +31,7 @@ test("missing float targets show a retry action", async ({ page }) => {
   await expect(page.locator("output")).toContainText("unavailable");
 });
 
-test("a paused demo redraws tick zero on context restoration", async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("./gpu.html");
-  await expect(page.locator("#tick")).toHaveText("Tick 1");
+async function restoreContext(page: Page) {
   await page.locator("canvas").evaluate(async (canvas: HTMLCanvasElement) => {
     const ext = canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context");
     if (!ext) throw new Error("Missing context loss extension");
@@ -49,6 +44,39 @@ test("a paused demo redraws tick zero on context restoration", async ({
     ext.restoreContext();
   });
   await expect(page.locator("#step")).toBeEnabled();
+}
+
+test("L-system depth warning survives reset and context recovery", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./gpu.html");
+  const mode = page.locator("#simulation");
+  const depth = page.locator("#maxDepth");
+  const warning = page.locator("#warning");
+  await mode.selectOption("lsystem");
+  await depth.fill("9");
+  await expect(warning).toContainText("Growth stops at 8");
+  await page.locator("#clear").click();
+  await expect(depth).toHaveValue("9");
+  await expect(warning).toContainText("Growth stops at 8");
+  await restoreContext(page);
+  await expect(depth).toHaveValue("9");
+  await expect(warning).toContainText("Growth stops at 8");
+  await depth.fill("8");
+  await expect(warning).toBeEmpty();
+  await depth.fill("9");
+  await mode.selectOption("fluid");
+  await expect(warning).toBeEmpty();
+});
+
+test("a paused demo redraws tick zero on context restoration", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./gpu.html");
+  await expect(page.locator("#tick")).toHaveText("Tick 1");
+  await restoreContext(page);
   await expect(page.locator("#tick")).toHaveText("Tick 0");
   await expect(page.locator("#pause")).toHaveText("Resume");
   await page.locator("#step").click();

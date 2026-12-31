@@ -125,7 +125,9 @@ export function seedProbe() {
   }
 }
 
-export async function chemicalLifecycle(agents = false) {
+export async function modeLifecycle(
+  mode: "physarum" | "grayscott" | "lsystem",
+) {
   const grid = { simN: 64, canvasW: 64, canvasH: 64 };
   const registry = createRegistry();
   const canvas = document.createElement("canvas");
@@ -158,7 +160,7 @@ export async function chemicalLifecycle(agents = false) {
     return a;
   };
   const counts = () =>
-    agents
+    mode !== "grayscott"
       ? [
           ...resources(),
           buffers.filter((b) => gl.isBuffer(b)).length,
@@ -179,30 +181,44 @@ export async function chemicalLifecycle(agents = false) {
   app.frame(0);
   app.frame(17);
   const live = [frame()];
-  app.select(agents ? "physarum" : "grayscott", 1);
+  app.select(mode, 1);
   app.source(18, "camera");
+  const marks = Array.from({ length: 21 }, () => ({ x: 0.25, y: 0.25, z: 0 }));
   app.hand({
     timestampMs: 21,
     mirrored: false,
     stalled: false,
-    hands: [{ id: 1, landmarks: Array(21).fill({ x: 0.25, y: 0.25, z: 0 }) }],
+    hands: [{ id: 1, landmarks: marks }],
   });
   app.frame(34);
   live.push(frame());
-  if (agents) {
+  if (mode === "lsystem") {
+    marks[4] = { x: 0.95, y: 0.25, z: 0 };
+    app.hand({
+      timestampMs: 38,
+      mirrored: false,
+      stalled: false,
+      hands: [{ id: 1, landmarks: marks }],
+    });
+    app.frame(51);
+    live.push(frame());
+    app.parameter("minAngle", 30);
+    app.parameter("maxDepth", 7);
+  } else if (mode === "physarum") {
     app.parameter("count", 16384);
     app.parameter("distance", 5);
   } else {
     app.parameter("feed", 0.03);
     app.parameter("kill", 0.062);
   }
-  app.frame(51);
+  const offset = mode === "lsystem" ? 17 : 0;
+  app.frame(51 + offset);
   live.push(frame());
   app.select("fluid", 2);
-  app.frame(67);
+  app.frame(67 + offset);
   live.push(frame());
   const saved = deserialize(serialize(validated(app.recorder.stop())));
-  app.stop(68);
+  app.stop(68 + offset);
   const before = counts();
   const controller = new AbortController();
   const matches: boolean[] = [];
@@ -223,6 +239,16 @@ export async function chemicalLifecycle(agents = false) {
     }),
     controller.signal,
   );
+  if (
+    mode === "lsystem" &&
+    !live[1]?.pixels.some((v, i) => v !== live[2]?.pixels[i])
+  )
+    throw new Error("Gesture did not change the plant");
+  if (
+    mode === "lsystem" &&
+    !live[2]?.pixels.some((v, i) => v !== live[3]?.pixels[i])
+  )
+    throw new Error("Settings did not change the plant");
   return {
     version: saved.schemaVersion,
     events: saved.events.map((e) => e.kind),
