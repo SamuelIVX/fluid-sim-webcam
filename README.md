@@ -61,13 +61,26 @@ TypeScript keeps camera, presentation and export in one browser application. Web
 - [11 · Field diagnostics, benchmarks and demonstration](docs/specs/active/11-evidence-artifact.md)
 - [12 · Green theme and engine navigation](docs/specs/active/12-green-engine-switch.md)
 
+Planned audit follow-up, in implementation order
+
+- [13 · Recording safety and specification consistency](docs/specs/active/13-recording-safety.md)
+- [14 · Accessibility and browser hardening](docs/specs/active/14-accessibility-browser-hardening.md)
+- [15 · CI, supply-chain integrity and numerical verification](docs/specs/active/15-ci-integrity-verification.md)
+- [16 · Hardware validation and performance investigation](docs/specs/active/16-hardware-performance.md)
+
 ```text
     ┌→ 01 → 02 ─┐
 00 ─┤           ├→ 05 → 06 ┬→ 11 (v1 evidence), 12 (navigation)
     └→ 03 → 04 ─┘          └→ 07 → 08, 09, 10 (independent)
 ```
 
-The graph shows the prerequisite chains. Each spec lists its direct imports.
+The graph shows the original prerequisite chains. Each spec lists its direct dependencies. The next four phases build on the shipped modes and navigation.
+
+```text
+06–10, 12 → 13 → 14 → 15 → 16 ← 11
+```
+
+Spec 15 requires an owner-selected license and independent integrity checks for all three detector assets. Spec 16 records outstanding hardware measurements and evaluates possible optimizations before any production changes.
 
 | Release | Phases | Deliverable |
 | --- | --- | --- |
@@ -106,7 +119,11 @@ Laptop configuration checked locally. Desktop details are provisional. Verify th
 | FluidApp, SplatController, SplatConfig | 05 | 06, 07 | Each sample assigned once. Only fluid converts to splats |
 | MotionRecording, OfflineRenderer | 06 | 07–11 | Integer tick rate, ordered events and injected factory |
 | Simulation, SimInput, ModeHost, registry | 07 | 08–10 | Ordered controls and pose without fluid splats |
-| Benchmark report and panels | 11 | Release documentation | Same tick and versioned inputs |
+| Benchmark report and panels | 11 | 16, release documentation | Same tick and versioned inputs |
+| Engine navigation and unsaved motion warning | 12 | 13–14 | Native routes and protected local work |
+| Recording limits and version compatibility | 13 | 14, 16 | Atomic imports and complete recorded ticks |
+| Accessibility checks and browser policy | 14 | 15–16 | Both production pages and optional features |
+| Build integrity and corner parity | 15 | 16 | Verified assets and unchanged solver tolerances |
 
 ## Differential Oracle Contract
 
