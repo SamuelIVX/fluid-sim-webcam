@@ -1,0 +1,66 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`contactSheet lays out four images with matching labels and scale values 1`] = `
+[
+  [
+    "Inside a fluid tick",
+    48,
+    55,
+  ],
+  [
+    "− Negative",
+    680,
+    53,
+  ],
+  [
+    "+ Positive",
+    815,
+    53,
+  ],
+  [
+    "√ magnitude",
+    945,
+    53,
+  ],
+  [
+    "Speed · tick 7",
+    48,
+    116,
+  ],
+  [
+    "Peak 0.000    Scale 0.000",
+    48,
+    700,
+  ],
+  [
+    "Divergence before · tick 7",
+    616,
+    116,
+  ],
+  [
+    "Peak 4.000    Scale 4.000",
+    616,
+    700,
+  ],
+  [
+    "Pressure · tick 7",
+    48,
+    760,
+  ],
+  [
+    "Peak 9.000    Scale 9.000",
+    48,
+    1344,
+  ],
+  [
+    "Divergence after · tick 7",
+    616,
+    760,
+  ],
+  [
+    "Peak 1.000    Scale 4.000",
+    616,
+    1344,
+  ],
+]
+`;
