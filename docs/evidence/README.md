@@ -26,7 +26,7 @@ The [isolated projection test](../../README.md#differential-oracle-contract) sta
 
 FPS here means 1000 divided by median tick time in milliseconds. Each backend starts empty and consumes the same [precomputed inputs](../../src/evidence/benchmarkInput.ts) for 60 warmup and 300 measured ticks without resetting. The solver uses a 1/60 s step, 30 Jacobi iterations, zero viscosity and diffusion, and 0.995 dye retention. GPU backing dimensions match the grid. Each GPU tick includes a flushed fence and browser scheduling until completion. Display, tracking and field readback are excluded. The similar small-grid GPU times suggest a fixed cost for this measurement method.
 
-For `seeded-impulse-stream` v1, seed 17, advance x and y residues from (17,17) by (7,11) modulo 64. Add 0.5, divide by 64, multiply by grid size N and round down to locate the cell. Inject (N/128, N/256) cells/s and one unit of dye. The [independent test](../../test/evidence/benchmarkInput.test.ts) checks all 360 events.
+For `seeded-impulse-stream` v1, seed 17, advance x and y residues from (17,17) by (7,11) modulo 64. Add 0.5, divide by 64, multiply by grid size N and round down to locate the cell. Inject (N/128, N/256) cells/s and one unit of dye. The GPU uses a Gaussian radius of 0.05 cells. The center weight is 1 and even the nearest neighbor weight exp(−400) rounds to zero in float32. The [independent test](../../test/evidence/benchmarkInput.test.ts) checks all 360 events.
 
 The same CSV includes four 128² controls, all v1 with seed 17. CPU/GPU median milliseconds were 3.0/4.1 at rest, 2.0/4.0 for one central impulse at tick zero, 1.9/4.1 for a circle and 1.9/4.1 for alternating swipes. The separate [64² CPU stress test](../../test/cpu/soak.test.ts) passed 10,000 ticks.
 
@@ -55,7 +55,7 @@ Both hands appeared in all 149 worker and 300 main-thread results. Submission co
 
 ## Offline replay
 
-**R6–R7, F2.** The [synthetic figure eight](./motion.json) contains 156 control samples followed by 24 ticks of coasting. The [offline renderer](../specs/active/06-motion-recording-offline-rerender.md) replayed the saved 256² grid and 768² canvas settings at 512² and 2048² respectively. The [WebM](./replay.webm) took 2.77 s to export. All 180 frames decoded at 2048² with matching timestamps over 3.00 s at 60 fps.
+**R6–R7, F2.** The [synthetic looping stroke](./motion.json) contains 156 control samples followed by 24 ticks of coasting. The [offline renderer](../specs/active/06-motion-recording-offline-rerender.md) replayed the saved 256² grid and 768² canvas settings at 512² and 2048² respectively. The [WebM](./replay.webm) took 2.77 s to export. All 180 frames decoded at 2048² with matching timestamps over 3.00 s at 60 fps.
 
 [Export details](./art.json) include revision `2409c5c`, the v1 motion SHA-256, frame timestamps and field peaks. Peak summed Chrome process RSS sampled every 200 ms was 1,170,912 KiB during capture, export and verification. This estimate can double-count shared pages and miss short peaks or newly spawned processes.
 

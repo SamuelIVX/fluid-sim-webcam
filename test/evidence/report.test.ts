@@ -3,7 +3,13 @@ import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "vitest";
-import { csv, identified, verifyClip } from "../../src/evidence/perfHarness";
+import {
+  compare,
+  csv,
+  identified,
+  stats,
+  verifyClip,
+} from "../../src/evidence/perfHarness";
 
 const dir = "docs/evidence";
 const read = (file: string) => readFileSync(resolve(dir, file));
@@ -48,9 +54,15 @@ test("evidenceLinks resolve and published measurements agree with the artifacts"
   );
   const sweep = JSON.parse(read("sweep.json").toString());
   expect(sweep.rows).toHaveLength(5);
-  expect(csv([...sweep.rows, ...sweep.extra], sweep.machine)).toEqual(
-    read("sweep.csv").toString(),
-  );
+  const rows = [...sweep.rows, ...sweep.extra];
+  for (const row of rows) {
+    expect(row.summary.status).toBe("measured");
+    expect(row.summary).toEqual(
+      compare(row.cpu, row.gpu, identified(sweep.machine, row.source)),
+    );
+  }
+  expect(sweep.displayStats).toEqual(stats(sweep.display.times));
+  expect(csv(rows, sweep.machine)).toEqual(read("sweep.csv").toString());
   for (const {
     n,
     summary: { cpu, gpu, speedup },

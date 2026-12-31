@@ -11,6 +11,8 @@ await mkdir(directory, { recursive: true });
 const save = (name, data) => writeFile(`${directory}/${name}`, data);
 const json = (name, value) => save(name, `${JSON.stringify(value, null, 2)}\n`);
 const sha = (data) => createHash("sha256").update(data).digest("hex");
+if (execFileSync("git", ["status", "--porcelain"], { encoding: "utf8" }).trim())
+  throw new Error("Incomplete revision. Run from a clean checkout.");
 const revision = execFileSync("git", ["rev-parse", "HEAD"], {
   encoding: "utf8",
 }).trim();
@@ -142,23 +144,34 @@ try {
       const { processInfo } = await cdp.send("SystemInfo.getProcessInfo");
       const pids = processInfo.map((p) => p.id).join(",");
       let peakKiB = 0;
+      let samplingError;
       const timer = setInterval(() => {
-        const rss = execFileSync("ps", ["-o", "rss=", "-p", pids], {
-          encoding: "utf8",
-        });
-        peakKiB = Math.max(
-          peakKiB,
-          rss
-            .trim()
-            .split(/\s+/)
-            .reduce((total, v) => total + Number(v), 0),
-        );
+        try {
+          const rss = execFileSync("ps", ["-o", "rss=", "-p", pids], {
+            encoding: "utf8",
+          });
+          peakKiB = Math.max(
+            peakKiB,
+            rss
+              .trim()
+              .split(/\s+/)
+              .reduce((total, v) => total + Number(v), 0),
+          );
+        } catch (error) {
+          samplingError = error;
+          clearInterval(timer);
+        }
       }, 200);
       try {
         const { url, sheet, ...report } = await page.evaluate(
           async (text) => (await import("./evidenceArt.ts")).art(text),
           motion,
         );
+        clearInterval(timer);
+        if (samplingError || !Number.isFinite(peakKiB) || peakKiB <= 0)
+          throw new Error("Incomplete Chrome memory measurement", {
+            cause: samplingError,
+          });
         const gpu = await page.evaluate(() => {
           const gl = document.createElement("canvas").getContext("webgl2");
           const debug = gl?.getExtension("WEBGL_debug_renderer_info");
