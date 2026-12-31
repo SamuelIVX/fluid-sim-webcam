@@ -244,8 +244,8 @@ test("version 2 replays chemical edits independently of fluid quality and keeps 
     new AbortController().signal,
   );
   expect(step.mock.calls).toEqual([
-    [[], params],
-    [[], { ...params, du: 0.2, kill: 0.065 }],
+    [[], params, 1 / 60],
+    [[], { ...params, du: 0.2, kill: 0.065 }, 1 / 60],
   ]);
   expect(() => validated({ ...r, schemaVersion: 1 })).toThrow("schemaVersion");
   expect(() => validated({ ...r, params: clip().params })).toThrow(

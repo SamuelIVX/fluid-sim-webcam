@@ -3,9 +3,10 @@ import type { FluidApp } from "../app/FluidApp";
 import type { Registry } from "../sim/registry";
 import { diagnostics } from "./diagnostics";
 import { playbackFactory } from "./fluid";
+import { checkFileSize } from "./limits";
 import { png, video } from "./media";
 import { type OfflineOpts, OfflineRenderer } from "./OfflineRenderer";
-import { type MotionRecording, serialize, validated } from "./serialize";
+import { type MotionRecording, readMotion, serialize } from "./serialize";
 
 function get<T extends HTMLElement = HTMLElement>(id: string) {
   const el = document.getElementById(id);
@@ -14,9 +15,9 @@ function get<T extends HTMLElement = HTMLElement>(id: string) {
 }
 function download(json: string, name: string) {
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(
-    new Blob([json], { type: "application/json" }),
-  );
+  const blob = new Blob([json], { type: "application/json" });
+  checkFileSize(blob.size);
+  link.href = URL.createObjectURL(blob);
   link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
@@ -68,11 +69,12 @@ export function sessionPanel(
     status.textContent = session
       ? "Recording motion…"
       : saved
-        ? `${saved.totalTicks} ticks · ${(saved.totalTicks / 60).toFixed(2)} s · ${saved.liveGridN}² grid`
+        ? `${saved.totalTicks} ticks · ${(saved.totalTicks / saved.tickRate).toFixed(2)} s · ${saved.liveGridN}² grid`
         : "No motion loaded.";
   }
   function stop() {
     if (!session) return;
+    const { limit } = session.recorder;
     const clip = session.recorder.stop();
     if (clip) {
       saved = clip;
@@ -80,6 +82,8 @@ export function sessionPanel(
     }
     session = undefined;
     update();
+    if (limit)
+      status.textContent = `Recording stopped at the limit of ${limit}. ${clip ? "Save JSON to keep the completed ticks." : "No new ticks saved. Try a shorter stroke."}`;
     live.pause(false);
   }
   record.onclick = () => {
@@ -99,28 +103,34 @@ export function sessionPanel(
   load.onclick = () => file.click();
   file.onchange = async () => {
     const input = file.files?.[0];
-    if (!input) return;
+    if (!input || load.disabled) return;
     file.value = "";
     load.disabled = record.disabled = true;
     try {
-      const data = JSON.parse(await input.text());
-      saved = validated(data?.recording ?? data, registry.supports);
+      saved = await readMotion(input, registry.supports);
       unsaved = false;
       update();
     } catch (error) {
-      status.textContent = String(error);
+      status.textContent = `Cannot open motion JSON. ${error}. Choose a valid file within the limits.`;
     } finally {
       load.disabled = false;
       record.disabled = !ready;
     }
   };
-  function saveMotion(json: string, name: string) {
-    download(json, name);
+  function saveMotion(json: () => string, name: string) {
+    try {
+      download(json(), name);
+    } catch (error) {
+      status.textContent = `Cannot download ${name}. ${error} Try Save JSON without diagnostics.`;
+      return;
+    }
     unsaved = false;
     syncLeaveWarning();
   }
   get("save").onclick = () => {
-    if (saved) saveMotion(serialize(saved, registry.supports), "motion.json");
+    const clip = saved;
+    if (clip)
+      saveMotion(() => serialize(clip, registry.supports), "motion.json");
   };
   const browser = get<HTMLInputElement>("browser-info"),
     gpu = get<HTMLInputElement>("gpu-info");
@@ -145,9 +155,10 @@ export function sessionPanel(
   metadata();
   get("diagnostics").onclick = () => {
     const { revision, device } = metadata();
-    if (saved)
+    const clip = saved;
+    if (clip)
       saveMotion(
-        JSON.stringify(diagnostics(saved, revision, device)),
+        () => JSON.stringify(diagnostics(clip, revision, device)),
         "diagnostics.json",
       );
   };
@@ -176,7 +187,7 @@ export function sessionPanel(
       const size = Number(get<HTMLSelectElement>("canvas-size").value);
       const opts: OfflineOpts = {
         output,
-        tickRate: 60,
+        tickRate: clip.tickRate,
         gridScale: Number(get<HTMLSelectElement>("grid-scale").value),
         canvasScale: size ? size / clip.liveCanvas.w : 1,
         jacobiIters:
@@ -271,6 +282,9 @@ export function sessionPanel(
   get("png").onclick = () => run("png");
   return {
     stop,
+    checkLimit() {
+      if (session?.recorder.limit) stop();
+    },
     graphics(available: boolean) {
       ready = available;
       record.disabled = !ready || (load.disabled && !session);

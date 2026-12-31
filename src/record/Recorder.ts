@@ -1,6 +1,13 @@
 // Stage changes until a successful step commits the entire tick.
 import type { ControlSample } from "../tracking/InputPipeline";
 import {
+  maxEvents,
+  maxMotionBytes,
+  maxTicks,
+  tickRate,
+  utf8Bytes,
+} from "./limits";
+import {
   type ModeParameters,
   type MotionEvent,
   type MotionRecording,
@@ -17,6 +24,8 @@ export class Recorder {
   private current?: MotionRecording;
   private pending: MotionEvent[] = [];
   private gap = false;
+  private bytes = 0;
+  limit?: string;
   get active() {
     return !!this.current;
   }
@@ -24,12 +33,17 @@ export class Recorder {
     this.current = {
       ...structuredClone(initial),
       schemaVersion: 1,
-      tickRate: 60,
+      tickRate,
       totalTicks: 0,
       events: [],
     };
     this.pending = [];
     this.gap = false;
+    this.limit = undefined;
+    // Reserve the widest final tick count. All supported versions have one digit.
+    this.bytes = utf8Bytes(
+      JSON.stringify({ ...this.current, totalTicks: maxTicks }),
+    );
   }
   private time() {
     const r = this.current;
@@ -37,14 +51,27 @@ export class Recorder {
     return {
       tick: r.totalTicks,
       sequence: r.events.length + this.pending.length,
-      tSec: r.totalTicks / 60,
+      tSec: r.totalTicks / r.tickRate,
     };
+  }
+  private stage(event: MotionEvent) {
+    if (this.limit) return;
+    if (event.sequence >= maxEvents) {
+      this.limit = `${maxEvents} events`;
+      return;
+    }
+    this.bytes += utf8Bytes(JSON.stringify(event)) + (event.sequence ? 1 : 0);
+    if (this.bytes > maxMotionBytes) {
+      this.limit = `${maxMotionBytes} motion bytes`;
+      return;
+    }
+    this.pending.push(event);
   }
   change<K extends SettingKey>(
     key: K,
     value: K extends keyof Parameters ? Parameters[K] : number,
   ) {
-    this.pending.push({
+    this.stage({
       ...this.time(),
       kind: "setting",
       key,
@@ -52,7 +79,7 @@ export class Recorder {
     });
   }
   mode(mode: string, seed: number, params: ModeParameters) {
-    this.pending.push({
+    this.stage({
       ...this.time(),
       kind: "mode",
       mode,
@@ -66,7 +93,7 @@ export class Recorder {
   private resume() {
     if (!this.gap) return;
     this.gap = false;
-    this.pending.push({
+    this.stage({
       ...this.time(),
       kind: "control",
       active: false,
@@ -77,17 +104,20 @@ export class Recorder {
   }
   ingest(sample: ControlSample) {
     this.resume();
-    this.pending.push({
-      ...this.time(),
+    this.stage({
       ...structuredClone(sample),
+      ...this.time(),
+      tSec: sample.tSec,
       kind: "control",
     });
   }
   complete() {
     if (!this.current) return;
     this.resume();
+    if (this.limit) return;
     for (const event of this.pending) this.current.events.push(event);
     this.current.totalTicks++;
+    if (this.current.totalTicks === maxTicks) this.limit = `${maxTicks} ticks`;
     this.pending = [];
   }
   stop() {

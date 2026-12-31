@@ -22,8 +22,8 @@ export function playbackFactory(
       host.select(mode, seed);
       canvas.addEventListener("webglcontextlost", lost);
       return {
-        step(controls, p) {
-          host.step(1 / 60, controls, p);
+        step(controls, p, dt) {
+          host.step(dt, controls, p);
           host.render();
           if (gl.isContextLost()) throw new Error("Export graphics lost");
         },

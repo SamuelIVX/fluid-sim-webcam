@@ -7,7 +7,7 @@ Bound the work required to open a motion file and keep existing work intact on f
 ## Scope
 
 - Package / Module: `fluid-sim-webcam` / `src/record/`
-- Modifies: `panel.ts`, `serialize.ts`, `Recorder.ts`, `diagnostics.ts` and `fluid.ts` in that directory. Add `limits.ts`, `test/record/limits.test.ts` and cases in `test/record/serialize.test.ts` and `test/browser/recording.spec.ts`.
+- Modifies: `panel.ts`, `serialize.ts`, `Recorder.ts`, `OfflineRenderer.ts` and `fluid.ts` in that directory, plus `gpu.html`, `src/gpuDemo.ts` and recording and mode tests. Add `limits.ts`, `test/record/limits.test.ts` and cases in `test/record/serialize.test.ts` and `test/browser/recording.spec.ts`.
 - Update the README, [06](06-motion-recording-offline-rerender.md) and [07](07-simulation-mode-interface.md). Check the remaining active specs for contradictory claims about modes, timing and recording versions.
 - Off-limits: CPU and GPU solvers (01–02), camera capture (03), mode equations (08–10) and encoder policy (06).
 
@@ -78,7 +78,9 @@ The exact file version is the highest minimum required by the initial mode and c
 - [verified] At `d89afcb`, `serialize.ts` validates versions 1–4 and a literal 60 Hz. `fluid.ts` steps replay with a literal 1/60. Specs 08–10 already describe their individual version changes.
 - [verified] A fluid-only `clip()` from `test/record/fixture.ts` passes `validated` as version 1. Changing only its version to 2, 3 or 4 triggers a mode mismatch. `Recorder.stop()` emits version 1 for a completed fluid-only tick.
 - [verified] The 12 import-lock regression covers motion and diagnostic downloads during pending reads. The 07 current-state section still anticipates schema decisions that have shipped.
-- [unverified] Safe practical import ceilings and worst-case capture headroom await calibration.
+- [verified] [Calibration and limits](06-motion-recording-offline-rerender.md#recording-limits) cover all four modes, mixed switches, idle time, pointer and landmark streams. Current capture reserves 4 KiB for the wrapper and the widest tick count in its header.
+- [verified] The browser regression rejects a file over 16 MiB and a diagnostics clip over 36,000 ticks. Both leave the unsaved clip available.
+- [unverified] Import memory on physical phones remains unmeasured.
 
 ## Tests
 

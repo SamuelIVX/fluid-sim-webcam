@@ -1,6 +1,7 @@
 // One isolated simulation per mode, one awaited output per recorded tick.
 import type { GridConfig } from "../gpu/steps";
 import type { ControlSample } from "../tracking/InputPipeline";
+import { tickRate } from "./limits";
 import {
   includesMode,
   type ModeParameters,
@@ -17,7 +18,7 @@ export interface OfflineOpts {
   output: "preview" | "webm" | "png";
 }
 export interface Simulation {
-  step(controls: ControlSample[], settings: ModeParameters): void;
+  step(controls: ControlSample[], settings: ModeParameters, dt: number): void;
   dispose(): void;
 }
 export interface Factory {
@@ -36,7 +37,7 @@ export function plan(
   textureLimit: number,
   live: GridConfig & { physarum?: boolean },
 ) {
-  if (o.tickRate !== 60) throw new Error("tickRate must be 60");
+  if (o.tickRate !== tickRate) throw new Error("tickRate must be 60");
   if (
     o.jacobiIters !== undefined &&
     (!Number.isInteger(o.jacobiIters) || o.jacobiIters > 256)
@@ -76,8 +77,8 @@ export function plan(
   preflight(r, grid.simN, o.jacobiIters);
   return { grid, bytes };
 }
-export function stamp(tick: number) {
-  return Math.round((tick * 1000000) / 60);
+export function stamp(tick: number, rate = tickRate) {
+  return Math.round((tick * 1000000) / rate);
 }
 export function scaleControl(c: ControlSample, s: number): ControlSample {
   const scale = (p: { x: number; y: number }) => ({ x: p.x * s, y: p.y * s });
@@ -164,10 +165,11 @@ export class OfflineRenderer {
                   stepSize: params.stepSize * o.gridScale,
                 }
               : params,
+          1 / r.tickRate,
         );
-        const time = stamp(tick);
+        const time = stamp(tick, r.tickRate);
         await interruptible(signal, () =>
-          output.write(tick, time, stamp(tick + 1) - time),
+          output.write(tick, time, stamp(tick + 1, r.tickRate) - time),
         );
         progress?.(tick + 1);
       }

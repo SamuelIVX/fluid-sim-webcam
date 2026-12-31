@@ -1,8 +1,11 @@
 // Check file boundaries separately from any WebGL or encoder work.
 import { expect, test } from "vitest";
+import { plantDefaults } from "../../src/lsystem/pose";
 import { diagnostics } from "../../src/record/diagnostics";
 import { Recorder } from "../../src/record/Recorder";
 import { deserialize, serialize, validated } from "../../src/record/serialize";
+import { chemicalDefaults } from "../../src/sim/modes/chemistry";
+import { swarmDefaults } from "../../src/sim/modes/swarm";
 import { clip, params, point } from "./fixture";
 
 const pose = Array.from({ length: 21 }, (_, x) => ({ x, y: 12, z: -x - 1 }));
@@ -168,4 +171,60 @@ test("rejectRecording checks field paths before rendering", () => {
     "events[0]",
   );
   expect(() => deserialize("bad")).toThrow();
+});
+
+test("versionMatrix requires the highest committed mode even when returning to fluid", () => {
+  const recorder = new Recorder();
+  recorder.start(clip());
+  for (const [index, mode, settings] of [
+    [1, "fluid", params],
+    [2, "grayscott", chemicalDefaults],
+    [3, "physarum", swarmDefaults],
+    [4, "lsystem", plantDefaults],
+  ] as const) {
+    const r = validated({
+      ...clip(),
+      schemaVersion: index,
+      mode,
+      params: settings,
+    });
+    expect(deserialize(serialize(r))).toEqual(r);
+    for (const schemaVersion of [1, 2, 3, 4, 5])
+      if (index !== schemaVersion)
+        expect(() => validated({ ...r, schemaVersion })).toThrow(
+          "schemaVersion",
+        );
+    recorder.mode(mode, 17, settings);
+    recorder.complete();
+  }
+  recorder.mode("fluid", 17, params);
+  recorder.complete();
+  const r = validated(recorder.stop());
+  expect(r.schemaVersion).toBe(4);
+  expect(deserialize(serialize(r))).toEqual(r);
+  expect(() => validated({ ...r, schemaVersion: 3 })).toThrow("schemaVersion");
+});
+
+test("control timestamps include the end of their tick", () => {
+  const e = { ...point, tSec: 1 / 60 };
+  expect(validated({ ...clip(), events: [e] }).events).toEqual([e]);
+  expect(() =>
+    validated({ ...clip(), events: [{ ...e, tSec: e.tSec + 1e-9 }] }),
+  ).toThrow("events[0].tSec");
+});
+
+test("reject malformed recordings and invalid initial parameters", () => {
+  for (const value of [null, 7]) {
+    expect(() => validated({ ...clip(), params: value })).toThrow("params");
+    expect(() => deserialize(JSON.stringify(value))).toThrow("recording");
+  }
+  expect(() => validated(clip(36001))).toThrow("36000 ticks");
+  expect(() =>
+    validated({
+      ...clip(),
+      schemaVersion: 4,
+      mode: "lsystem",
+      params: { ...plantDefaults, minAngle: 60, maxAngle: 30 },
+    }),
+  ).toThrow("minAngle");
 });

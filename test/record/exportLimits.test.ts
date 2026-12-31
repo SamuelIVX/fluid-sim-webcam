@@ -94,12 +94,18 @@ test("offlineQuality changes sweeps independently of timestamps and switches mod
     1,
     [scaleControl({ ...point, gridPos: { x: 128, y: 256 } }, 4)],
     { ...params, iters: 60 },
+    1 / 60,
   );
-  expect(f.step).toHaveBeenNthCalledWith(2, [], {
-    ...params,
-    decay: 1,
-    iters: 60,
-  });
+  expect(f.step).toHaveBeenNthCalledWith(
+    2,
+    [],
+    {
+      ...params,
+      decay: 1,
+      iters: 60,
+    },
+    1 / 60,
+  );
   expect(f.progress).toHaveBeenLastCalledWith(120);
   expect(f.sink.write).toHaveBeenCalledTimes(120);
   expect(f.sink.write.mock.calls[0]).toEqual([0, 0, 16667]);
@@ -249,6 +255,7 @@ test("the simulation receives scaled position and velocity together", async () =
       }),
     ],
     params,
+    1 / 60,
   );
 });
 test("canvas scaling corrects floating point noise without accepting fractional pixels", () => {
@@ -289,4 +296,13 @@ test("a failed finish aborts output and frees the simulation", async () => {
   await expect(f.render(clip())).rejects.toThrow("disk full");
   expect(f.sink.abort).toHaveBeenCalledOnce();
   expect(f.dispose).toHaveBeenCalledOnce();
+});
+
+test("recordedStep executes 180 fixed steps and ends at three seconds", async () => {
+  const f = fixtures();
+  const r = clip(180);
+  await f.render(r);
+  expect(f.step).toHaveBeenCalledTimes(180);
+  for (const args of f.step.mock.calls) expect(args.at(2)).toBe(1 / r.tickRate);
+  expect(f.sink.write).toHaveBeenLastCalledWith(179, 2983333, 16667);
 });
