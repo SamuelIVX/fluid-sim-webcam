@@ -59,7 +59,7 @@ beforeEach(() => {
 afterEach(() => rmSync(cwd, { recursive: true, force: true }));
 
 // Damage the destination after rename to distinguish re-reading from hashing the source twice.
-function stage(model = 42, corrupt = "") {
+function stage(model: number | "oversize" = 42, corrupt = "") {
   return spawnSync(
     process.execPath,
     [
@@ -68,7 +68,18 @@ function stage(model = 42, corrupt = "") {
       `
  import fs from "node:fs/promises";
  import {syncBuiltinESMExports} from "node:module";
- globalThis.fetch=async()=>{console.log("download");return new Response(new Uint8Array([2,${model}]))};
+ globalThis.fetch=async(url, options)=>{
+   if(options.redirect !== "error") throw new Error("Unexpected redirect policy");
+   console.log("download");
+   const model=${JSON.stringify(model)};
+   return new Response(new ReadableStream({
+     start(controller){
+       controller.enqueue(new Uint8Array([2]));
+       controller.enqueue(model==="oversize" ? new Uint8Array(8*1024*1024) : new Uint8Array([model]));
+       controller.close();
+     }
+   }));
+ };
  const rename=fs.rename;
  fs.rename=async(from,to)=>{
  await rename(from,to);
@@ -101,7 +112,7 @@ test("stagedAssetIntegrity verifies clean, warm and repaired caches", () => {
     Buffer.from([2, 42]),
   );
 });
-function rejected(model = 42, corrupt = "") {
+function rejected(model: number | "oversize" = 42, corrupt = "") {
   const result = stage(model, corrupt);
   expect(result.status, result.stderr).toBeGreaterThan(0);
   return result;
@@ -159,6 +170,13 @@ test("a corrupt cache cannot hide a failed replacement", () => {
   const result = rejected(43);
   expect(result.stderr).toContain(
     "Source checksum mismatch for hand_landmarker.task",
+  );
+  expect(readdirSync(resolve(cwd, dir))).toEqual([]);
+});
+
+test("reject an oversized chunked model before staging", () => {
+  expect(rejected("oversize").stderr).toContain(
+    "Hand model download exceeds 8 MiB",
   );
   expect(readdirSync(resolve(cwd, dir))).toEqual([]);
 });

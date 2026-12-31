@@ -72,11 +72,22 @@ async function model(file, digest) {
       throw error;
   }
   const response = await fetch(modelUrl, {
+    redirect: "error",
     signal: AbortSignal.timeout(60000),
   });
-  if (!response.ok)
+  if (!response.ok || !response.body)
     throw new Error(`Hand model download failed (${response.status})`);
-  return new Uint8Array(await response.arrayBuffer());
+  // The pinned model is 7,819,105 bytes. Bound the actual stream even
+  // when Content-Length is absent or describes a compressed response.
+  const bytes = new Uint8Array(8 * 1024 * 1024);
+  let used = 0;
+  for await (const chunk of response.body) {
+    if (chunk.byteLength > bytes.length - used)
+      throw new Error("Hand model download exceeds 8 MiB");
+    bytes.set(chunk, used);
+    used += chunk.byteLength;
+  }
+  return bytes.subarray(0, used);
 }
 await mkdir(dir, { recursive: true });
 const published = [];
