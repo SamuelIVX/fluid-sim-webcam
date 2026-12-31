@@ -1,6 +1,7 @@
 // Constructors are allocation-free. WebGL resources belong exclusively to init().
 import { FluidSimulation } from "./FluidSimulation";
 import { GrayScottSimulation } from "./modes/GrayScottSimulation";
+import { PhysarumSimulation } from "./modes/PhysarumSimulation";
 import type { Simulation } from "./Simulation";
 export class Registry {
   private factories = new Map<string, () => Simulation>();
@@ -57,5 +58,6 @@ export function createRegistry() {
   const registry = new Registry();
   registry.register("fluid", () => new FluidSimulation());
   registry.register("grayscott", () => new GrayScottSimulation());
+  registry.register("physarum", () => new PhysarumSimulation());
   return registry;
 }

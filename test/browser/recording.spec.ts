@@ -234,3 +234,95 @@ test("Gray–Scott presets and custom rates survive saving and reopening", async
   });
   await expect(page.locator("#simulation")).toHaveValue("fluid");
 });
+test("Physarum exposes eight controls and records a reduced swarm", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.locator("#simulation").selectOption("physarum");
+  await expect(page.locator("#ink")).toBeHidden();
+  await expect(page.locator("#parameters input")).toHaveCount(8);
+  await expect(page.locator("#count")).toHaveValue("1000000");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+  await page.locator("#count").fill("10000");
+  await expect(page.locator("#count")).toHaveAttribute(
+    "aria-valuetext",
+    "10000",
+  );
+  await page.locator("#record").click();
+  const edits = {
+    count: 20000,
+    sensorAngle: 25,
+    distance: 10,
+    turnAngle: 50,
+    stepSize: 2,
+    deposit: 1,
+    diffuse: 50,
+    decay: 80,
+  };
+  for (const [key, value] of Object.entries(edits))
+    await page.locator(`#${key}`).fill(String(value));
+  const tick = page.locator("#tick");
+  await expect(tick).not.toHaveText(await tick.innerText());
+  await page.locator("#record").click();
+  const saved = validated(await download(page, "#save"));
+  expect(saved).toMatchObject({
+    schemaVersion: 3,
+    mode: "physarum",
+    params: { count: 10000 },
+  });
+  expect(
+    Object.fromEntries(
+      saved.events.flatMap((e) =>
+        e.kind === "setting" ? [[e.key, e.value]] : [],
+      ),
+    ),
+  ).toEqual({ ...edits, diffuse: 0.5, decay: 0.8 });
+});
+test("a failed additive probe disables only Physarum and explains why", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const original = WebGL2RenderingContext.prototype.getExtension;
+    WebGL2RenderingContext.prototype.getExtension = function (
+      this: WebGL2RenderingContext,
+      name: string,
+    ) {
+      return name === "EXT_float_blend"
+        ? null
+        : Reflect.apply(original, this, [name]);
+    } as typeof original;
+  });
+  await page.reload();
+  await expect(page.locator("#swarm-support")).toContainText("EXT_float_blend");
+  await expect(page.locator('option[value="physarum"]')).toBeDisabled();
+  await page.locator("#simulation").selectOption("grayscott");
+  await expect(page.locator("#preset")).toBeVisible();
+  await page.locator("#simulation").selectOption("fluid");
+  await expect(page.locator("#ink")).toBeVisible();
+});
+test("a Fluid recording switched into Physarum reopens as version 3", async ({
+  page,
+}) => {
+  await page.locator("#record").click();
+  await page.locator("#simulation").selectOption("physarum");
+  await page.locator("#count").fill("8192");
+  const tick = page.locator("#tick");
+  await expect(tick).not.toHaveText(await tick.innerText());
+  await page.locator("#simulation").selectOption("fluid");
+  await expect(tick).not.toHaveText(await tick.innerText());
+  await page.locator("#record").click();
+  const saved = validated(await download(page, "#save"));
+  expect(saved).toMatchObject({ schemaVersion: 3, mode: "fluid" });
+  expect(
+    saved.events.filter((e) => e.kind === "mode").map((e) => e.mode),
+  ).toEqual(["physarum", "fluid"]);
+  await page.reload();
+  await page.locator("#session > summary").click();
+  await load(page, saved);
+  const status = page.locator("#session-status");
+  await expect(status).toContainText(`${saved.totalTicks} ticks`);
+  await page.locator("#replay").click();
+  await expect(status).toHaveText("Replay complete.", { timeout: 30000 });
+});

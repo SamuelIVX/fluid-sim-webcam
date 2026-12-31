@@ -12,7 +12,9 @@ export default defineConfig({
     channel: hardware ? "chrome" : undefined,
     launchOptions: {
       args: hardware
-        ? ["--use-angle=metal"]
+        ? process.platform === "darwin"
+          ? ["--use-angle=metal"]
+          : []
         : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
     },
   },

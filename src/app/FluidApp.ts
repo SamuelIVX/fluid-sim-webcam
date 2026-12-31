@@ -10,6 +10,7 @@ import {
 } from "../record/serialize";
 import { defaults } from "../sim/FluidSimulation";
 import { chemicalDefaults } from "../sim/modes/chemistry";
+import { swarmDefaults } from "../sim/modes/swarm";
 import type { GridConfig } from "../sim/Simulation";
 import { type ControlSample, InputPipeline } from "../tracking/InputPipeline";
 import type { HandFrame } from "../tracking/types";
@@ -34,7 +35,12 @@ export class FluidApp {
     if (params) validateMode(id, params, "initial");
     this.host.select(id, seed);
     this.params = structuredClone(
-      params ?? (id === "grayscott" ? chemicalDefaults : defaults),
+      params ??
+        (id === "grayscott"
+          ? chemicalDefaults
+          : id === "physarum"
+            ? swarmDefaults
+            : defaults),
     );
     if (!params)
       for (const spec of this.host.mode.paramSpec)
@@ -87,6 +93,7 @@ export class FluidApp {
     if (
       !spec ||
       !Number.isFinite(value) ||
+      (key === "count" && !Number.isInteger(value)) ||
       value < spec.min ||
       value > spec.max
     )

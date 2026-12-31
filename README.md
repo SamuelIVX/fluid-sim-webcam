@@ -4,13 +4,15 @@
 
 Choose **Gray–Scott** under **Mode** to grow patterns from a central patch. Draw to seed new regions, then lift your finger and watch them spread. **Coral** and **Cells** change Feed and Kill while preserving your diffusion rates and brush radius. Switching modes clears the grid.
 
+Choose **Physarum** to steer a million agents through their own trails. Hold your finger in view or drag to attract the swarm. Release the pointer or move your hand out of view to let the trails guide it. The **Agents** slider shows the exact population and lets you reduce the workload or increase it to two million. Sensor reach and step size use grid cells. If your GPU fails the floating-point blending check, the studio disables Physarum and explains why.
+
 The [CPU demo](https://samuelivx.github.io/fluid-sim-webcam/) lets you inspect the solver fields and preview tracking. Hand drawing runs on the WebGL2 page.
 
 ## Record and replay
 
 Open **Record & replay** in Ink studio. **Record** clears the tank and starts a new performance. **Stop recording** keeps the completed ticks in memory. Save the JSON before recording again or closing the page. **Open JSON** accepts motion files and local diagnostics. Replay pauses the live tank and uses a separate simulation.
 
-Fluid-only recordings keep the version 1 JSON format. Recordings that include Gray–Scott use version 2 so replay can restore mode switches and chemical settings at the recorded ticks.
+Fluid-only recordings keep the version 1 JSON format. Clips with Gray–Scott use version 2. Any clip with Physarum uses version 3, including mixed sessions. When replaying at a larger grid size, sensor reach and step size scale with the grid. The agent count stays fixed.
 
 Keep the original settings to reproduce a run on the same device. A larger simulation grid or more pressure sweeps can change the flow. Output size controls the image dimensions independently. Timing stays at 60 ticks per second, even if rendering takes longer.
 

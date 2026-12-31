@@ -5,9 +5,14 @@ import { BlobSource, Input, VideoSampleSink, WEBM } from "mediabunny";
 import { playbackFactory } from "../../src/record/fluid";
 import { png, video } from "../../src/record/media";
 import { OfflineRenderer } from "../../src/record/OfflineRenderer";
+import { swarmDefaults } from "../../src/sim/modes/swarm";
 import { createRegistry } from "../../src/sim/registry";
 import { clip } from "../record/fixture";
-export async function renderFrames(format: "png" | "webm", large: boolean) {
+export async function renderFrames(
+  format: "png" | "webm",
+  large: boolean,
+  mixed = false,
+) {
   const registry = createRegistry();
   const root = await navigator.storage.getDirectory();
   const name = crypto.randomUUID();
@@ -23,11 +28,24 @@ export async function renderFrames(format: "png" | "webm", large: boolean) {
     canvasH: 768,
   });
   const ticks = large ? 120 : 3;
+  const recording = clip(ticks, n);
+  if (mixed) {
+    recording.schemaVersion = 3;
+    recording.events.push({
+      kind: "mode",
+      mode: "physarum",
+      params: { ...swarmDefaults, count: 4096 },
+      tick: 1,
+      sequence: 1,
+      tSec: 1 / 60,
+      seed: 17,
+    });
+  }
   const start = performance.now();
   try {
     await renderer.render(
       playbackFactory(registry, canvas, abort),
-      clip(ticks, n),
+      recording,
       { gridScale: scale, canvasScale: scale, tickRate: 60, output: format },
       (grid) =>
         format === "webm"

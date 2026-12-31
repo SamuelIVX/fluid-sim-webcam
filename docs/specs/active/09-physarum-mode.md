@@ -9,10 +9,13 @@ Steer a swarm through its evolving trail field. Use WebGL2 transform feedback fo
 - Package / Module: `fluid-sim-webcam` / `src/sim/modes/`
 - Modifies (creates):
   - `src/sim/modes/PhysarumSimulation.ts` — `Simulation` implementation
-  - `src/gpu/shaders/physarumAgents.vert`/`.glsl` — agent sense→steer→move (transform feedback)
+  - `src/gpu/shaders/physarumAgents.vert` — agent sense→steer→move (transform feedback)
   - `src/gpu/shaders/physarumTrail.glsl` — trail diffuse + decay
   - `src/gpu/shaders/physarumDeposit.glsl` — agent deposit into trail
-  - `test/sim/modes/physarum.test.ts`
+  - `src/gpu/programs.ts` — share the existing compiler and register feedback before linking
+  - `src/gpu/shaders/physarumDisplay.glsl` and `src/sim/modes/swarm.ts` — trail color and settings
+  - Studio controls, recording and export wiring in `gpu.html`, `src/gpuDemo.ts`, `src/style.css`, `src/app/FluidApp.ts` and `src/record/`
+  - `test/sim/modes/physarum.test.ts`, GPU and studio fixtures, hardware launch options
   - appends `"physarum"` registration in `src/sim/registry.ts`
 - Off-limits:
   - `src/sim/Simulation.ts`, `ModeHost.ts`, `registry.ts` core — owned by `07`; append-only
@@ -68,10 +71,14 @@ Register physarum. Store position and heading in alternating vertex buffers. Com
 
 Require EXT_color_buffer_float and EXT_float_blend plus a successful R32F additive draw and readback. Disable only this mode on failure. Use the README desktop reference for R7. Inactivity removes the steering bias.
 
+Movement and deposit share a point draw. Transform feedback captures the moved position and heading while rasterization adds one to that cell. The two buffers initially hold one million agents each. Growing beyond capacity copies the active prefix, and new IDs start from a seeded hash. Reducing the count retains the allocated buffers. Schema 3 records clips containing Physarum and preserves the earlier formats for other clips.
+
 ## Current State
 
-- [verified] The [project plan](../../../README.md) assigns this phase to spec 09. This revision contains specifications only.
-- [unverified] Measure blending support and one-million-agent throughput.
+- [verified] SwiftShader and Apple M4 Metal passed steering and wrap checks on a 16² grid, the impulse mass test, and exact coincident deposits at 2, 2,049 and 2,000,000 agents.
+- [verified] A Fluid → Physarum → Fluid recording with synthetic hand input and parameter edits matched pixel-for-pixel on replay. No tracked targets, programs, buffers, vertex arrays or transform feedback objects remained.
+- [verified] On the README laptop, two runs of one million agents at 512² produced medians of 4.7 and 3.5 ms and p95 values of 8.0 and 4.9 ms. Each run included 30 warmup frames and 300 measured updates with display and synchronous pixel readback.
+- [unverified] R7 remains open on the reference desktop. Physical webcam input was not tested for this mode.
 
 ## Tests
 
