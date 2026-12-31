@@ -54,10 +54,13 @@ export function sessionPanel(
     event.preventDefault();
     event.returnValue = true;
   }
-  function update() {
+  function syncLeaveWarning() {
     if (session || unsaved)
       window.addEventListener("beforeunload", warnBeforeLeaving);
     else window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }
+  function update() {
+    syncLeaveWarning();
     record.textContent = session ? "Stop recording" : "Record";
     record.setAttribute("aria-pressed", String(!!session));
     load.disabled = !!session;
@@ -114,7 +117,7 @@ export function sessionPanel(
   function saveMotion(json: string, name: string) {
     download(json, name);
     unsaved = false;
-    update();
+    syncLeaveWarning();
   }
   get("save").onclick = () => {
     if (saved) saveMotion(serialize(saved, registry.supports), "motion.json");

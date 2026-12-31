@@ -408,3 +408,36 @@ test("imported motion can be left without a prompt", async ({ page }) => {
   await expect(page.locator("#save")).toBeVisible();
   await leaveWithoutPrompt(page);
 });
+
+test("saving motion or diagnostics keeps a pending import locked", async ({
+  page,
+}) => {
+  await load(page, clip(3, 128));
+  const status = page.locator("#session-status");
+  await expect(status).toContainText("3 ticks");
+  await page.locator("#clip-tools summary").click();
+  await page.evaluate(() => {
+    const read = File.prototype.text;
+    File.prototype.text = async function () {
+      await new Promise<void>((resolve) =>
+        window.addEventListener("release-import", () => resolve(), {
+          once: true,
+        }),
+      );
+      return read.call(this);
+    };
+  });
+  await load(page, clip(5, 128));
+  const open = page.locator("#load");
+  await expect(open).toBeDisabled();
+  for (const selector of ["#save", "#diagnostics"]) {
+    const json = await download(page, selector);
+    expect((json.recording ?? json).totalTicks).toBe(3);
+    await expect(open).toBeDisabled();
+    await expect(page.locator("#record")).toBeDisabled();
+  }
+  await page.evaluate(() => window.dispatchEvent(new Event("release-import")));
+  await expect(status).toContainText("5 ticks");
+  await expect(open).toBeEnabled();
+  await expect(page.locator("#record")).toBeEnabled();
+});
