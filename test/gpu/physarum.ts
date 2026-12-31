@@ -53,10 +53,12 @@ export function budget() {
         throw new Error("Frame failed");
       if (i >= 30) frames.push(performance.now() - start);
     }
+    const samplesUs = frames.map((ms) => Math.round(ms * 1000));
     frames.sort((a, b) => a - b);
     return {
       renderer,
       count: defaults.count,
+      samplesUs,
       frames: frames.length,
       median: (Number(frames[149]) + Number(frames[150])) / 2,
       p95: frames[284],

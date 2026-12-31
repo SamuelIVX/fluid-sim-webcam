@@ -81,6 +81,55 @@ try {
       );
   }
   switch (process.argv[2]) {
+    case "hardware": {
+      const capabilities = await page.evaluate(async () =>
+        (await import("/fluid-sim-webcam/test/gpu/hardware.ts")).capabilities(),
+      );
+      machine.gpu = capabilities.gpu;
+      if (
+        !machine.driver ||
+        /swiftshader|llvmpipe|masked|unknown/i.test(machine.gpu)
+      )
+        throw new Error("Hardware identity unavailable");
+      const fluid = await page.evaluate(async () =>
+        (await import("/fluid-sim-webcam/test/gpu/fixtures.ts")).budget(),
+      );
+      if (fluid.renderer !== machine.gpu) throw new Error("Renderer mismatch");
+      const swarm = capabilities.blend
+        ? await page.evaluate(async () =>
+            (await import("/fluid-sim-webcam/test/gpu/physarum.ts")).budget(),
+          )
+        : null;
+      const chemistry = [];
+      for (const n of [256, 512])
+        for (const active of [false, true]) {
+          console.log("Inspecting", n, active);
+          chemistry.push(
+            await page.evaluate(
+              async ({ n, active }) =>
+                (
+                  await import("/fluid-sim-webcam/test/gpu/hardware.ts")
+                ).chemistryInspectionCost(n, active),
+              { n, active },
+            ),
+          );
+        }
+      const recovery = await page.evaluate(async () =>
+        (
+          await import("/fluid-sim-webcam/test/gpu/trackingBenchmark.ts")
+        ).workerRecoveryStudy(),
+      );
+      await json("hardware.json", {
+        machine,
+        capabilities,
+        fluid,
+        swarm,
+        chemistry,
+        recovery,
+      });
+      console.log(machine, fluid.median, swarm?.median, recovery);
+      break;
+    }
     case "sweep": {
       const { csv, table, ...raw } = await page.evaluate(
         async (machine) =>
@@ -239,7 +288,7 @@ try {
       break;
     }
     default:
-      throw new Error("Choose sweep, tracking, fixture or art");
+      throw new Error("Choose hardware, sweep, tracking, fixture or art");
   }
 } finally {
   await browser?.close();

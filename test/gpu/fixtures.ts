@@ -174,9 +174,11 @@ export async function budget() {
       if (gl.getError() !== gl.NO_ERROR || gl.isContextLost())
         throw new Error("Frame failed");
     }
+    const samplesUs = times.map((ms) => Math.round(ms * 1000));
     times.sort((a, b) => a - b);
     return {
       ...info(s),
+      samplesUs,
       frames: times.length,
       median: (times[149]! + times[150]!) / 2,
     };
