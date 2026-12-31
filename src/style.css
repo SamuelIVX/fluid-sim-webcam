@@ -10,6 +10,7 @@
   --edge: #81b8b0;
   --line: #416262;
   --recording: #ffa8be;
+
   background: var(--ink);
   color: var(--text);
   font-family: system-ui, sans-serif;
