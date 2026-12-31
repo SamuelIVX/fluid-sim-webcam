@@ -10,7 +10,7 @@ Choose **Physarum** to steer a million agents through their own trails. Hold you
 
 Choose **L-system** to grow a branching plant. Raise your index finger to add branches. Spread your thumb and index finger to open the angle, or bring them together to narrow it. Drag up or down with a mouse, pen or touch to change depth at the last angle. The six sliders set the ranges for spread, angle and depth. Growth stops at depth 8 to stay within the geometry budget.
 
-The [CPU demo](https://samuelivx.github.io/fluid-sim-webcam/) lets you inspect the solver fields and preview tracking. Choose **CPU** or **WebGL2** in the header to start a fresh simulation. Hand drawing runs on WebGL2. Use **Save JSON** before switching to keep a recording.
+The [CPU demo](https://samuelivx.github.io/fluid-sim-webcam/) lets you inspect the solver fields and preview tracking. Choose **WebGL2** in the header to draw with your index finger. Switching engines starts a fresh simulation, so use **Save JSON** first to keep a recording.
 
 ## Record and replay
 
