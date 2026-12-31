@@ -113,6 +113,16 @@ export function fixtures() {
     run(initial);
     const mass = read(gl, sim.trail).filter((_, i) => i % 4 === 0);
     cells.fill(0);
+    // Moving left or down from just below one can round the wrapped result to 16.
+    const near = 1 - 2 ** -24;
+    const edgeX = run([near, 8.25, Math.PI]);
+    const countX = read(gl, sim.counts)[4 * 8 * 16];
+    const edgeY = run([8.25, near, 1.5 * Math.PI]);
+    const countY = read(gl, sim.counts)[4 * 8];
+    cells[8 * 16] = 2;
+    cells[7 * 16] = 1;
+    const sensor = run([near, 8.25, Math.PI], null, 1);
+    cells.fill(0);
     const pointer = {
       active: true,
       strokeStart: true,
@@ -131,6 +141,11 @@ export function fixtures() {
     );
     return {
       seams,
+      edgeX,
+      edgeY,
+      countX,
+      countY,
+      sensor,
       left,
       right,
       tie,

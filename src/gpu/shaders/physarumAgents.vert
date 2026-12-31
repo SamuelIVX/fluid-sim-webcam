@@ -20,8 +20,13 @@ uint hashWord(uint x) {
 }
 float randomUnit(uint x) { return float(hashWord(x) >> 8) / 16777216.; }
 vec2 direction(float a) { return vec2(cos(a),sin(a)); }
+// Tiny negative coordinates can round up to n after mod. Keep both paths in [0,n).
+vec2 wrapGrid(vec2 position, float n) {
+  vec2 p = mod(position, n);
+  return mix(p, vec2(0.), greaterThanEqual(p, vec2(n)));
+}
 float sense(vec2 position, float angle, float n) {
-  vec2 p = mod(position + motion.y * direction(angle), n);
+  vec2 p = wrapGrid(position + motion.y * direction(angle), n);
   float value = texelFetch(trail, ivec2(p), 0).r;
   if (attractor.z > 0.) {
     vec2 delta = mod(p - attractor.xy + .5*n, n) - .5*n;
@@ -42,7 +47,7 @@ void main() {
     bool positive = left > right || (left == right && (hashWord(key ^ hashWord(tick)) & 1u) != 0u);
     a.z += positive ? motion.z : -motion.z;
   }
-  moved = vec3(mod(a.xy + motion.w * direction(a.z), n),mod(a.z,tau));
+  moved = vec3(wrapGrid(a.xy + motion.w * direction(a.z), n),mod(a.z,tau));
   gl_Position = vec4((floor(moved.xy)+.5)*2./n-1.,0.,1.);
   gl_PointSize = 1.;
 }

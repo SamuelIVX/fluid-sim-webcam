@@ -56,6 +56,9 @@ test("steerAndWrap, trailMass, handBias and pointerSteering", async ({
   compare(r.seams[1], 8, 15.5, Math.PI / 2);
   compare(r.seams[2], 0.5, 8, Math.PI);
   compare(r.seams[3], 8, 0.5, Math.PI * 1.5);
+  expect([r.edgeX[0], r.edgeY[1]]).toEqual([0, 0]);
+  expect([r.countX, r.countY]).toEqual([1, 1]);
+  expect(r.sensor[2]).toBeCloseTo(Math.PI, 4);
   compare(r.left, 8.5, 8.5, Math.PI / 4);
   compare(r.right, 8.5, 8.5, -Math.PI / 4);
   function hash(x: number) {

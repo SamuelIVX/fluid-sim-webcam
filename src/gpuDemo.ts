@@ -58,6 +58,8 @@ let ready = false,
   usingHand = false;
 let n = 256;
 let app: FluidApp;
+// The host records requested modes before init, but settings belong to the last successful selection.
+let settingsMode: string | undefined;
 function ink() {
   if (!ready || !("solver" in app.settings)) return;
   const rgb = parseInt(color.value.slice(1), 16);
@@ -227,6 +229,7 @@ function state(event: "lost" | "failed" | "ready", error?: unknown) {
     if (error instanceof RangeError) status.textContent = error.message;
   }
   if (ready) {
+    settingsMode = app.host.id;
     sliders();
     ink();
     element("warning").textContent = "";
@@ -301,8 +304,9 @@ function initialize(initial: boolean) {
     element("resolution").textContent = `${n} × ${n}`;
     checkSupport(gl);
     const previous =
-      app?.host.id === simulation.value ? app.settings : undefined;
+      settingsMode === simulation.value ? app.settings : undefined;
     app?.stop(performance.now());
+    settingsMode = undefined;
     app = new FluidApp(
       new ModeHost(registry, gl, { simN: n, canvasW: 768, canvasH: 768 }),
       {
@@ -320,6 +324,7 @@ function initialize(initial: boolean) {
   }
 }
 simulation.onchange = () => {
+  if (retry.disabled) return; // Apply a pending selection when WebGL returns.
   try {
     app.select(simulation.value, 0);
     state("ready");
@@ -337,7 +342,8 @@ canvas.addEventListener("webglcontextrestored", () => {
     const gl = canvas.getContext("webgl2");
     if (!gl) throw new Error("WebGL2 unavailable");
     checkSupport(gl);
-    if (app.host.id === simulation.value) app.host.restore();
+    if (settingsMode === simulation.value && app.host.id === simulation.value)
+      app.host.restore();
     else app.select(simulation.value, 0);
     state("ready");
   } catch (error) {
