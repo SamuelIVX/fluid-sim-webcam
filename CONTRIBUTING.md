@@ -63,3 +63,19 @@ GPU_HARDWARE=1 HAND_FIXTURE=/path/to/right_hands.jpg npm run test:gpu -- -g 'tra
 ```
 
 The benchmark moves the fixture across a 640×480 surface at a target 30 Hz while rendering the 512² WebGL2 solver at 1920×1080 with two 30-sweep projections. After 60 warmup frames it measures 300 intervals with tracking off, in a worker and on the main thread. The worker fixture times the detector call inside the production worker. Report frame intervals, executed and discarded ticks, inference duration, capture to result and capture to render submission separately. Software submission excludes display scanout. The main-thread comparison uses the classic WASM loader only in the test harness. Neither path opens a camera.
+
+## Browser checks
+
+Run `npm run build` and `npm run test:browser` against the Pages artifact. The accessibility suite lists each required state, logs rules that need manual review and attaches their selectors to the Playwright result. Missing scans and serious or critical axe findings fail the suite. No rule is disabled.
+
+Axe cannot resolve text over the radial gradient. Recheck both ends whenever the palette or backgrounds change. Against the brightest stop (`#175454`), the lowest text contrast is 4.77:1 for the recording marker. Muted copy reaches 5.85:1, focus outlines 6.54:1 and control edges 3.87:1. The selected engine uses dark ink on mint at 14.04:1.
+
+Also tab through both pages at 320 CSS pixels and 200% browser zoom. Check Stir, mode selection, Resume, Record, Replay and Escape. With a screen reader, verify the canvas name and current instructions, camera denial, recording status and focus return after cancellation. Confirm the tick counter never announces each frame.
+
+### Production content security policy
+
+Keep the enforcing meta element immediately after charset in both HTML files. Default loading, objects and base URL changes are denied. Scripts and styles load from the same origin, as do icons, the inference worker and local fetches. The worker fetches its model and compiles WASM in its own context. The document policy controls worker creation. It does not govern the separately served worker's own requests. The synthetic capture test checks those requests and successful inference.
+
+The camera uses a MediaStream. Local files, Blob downloads and streaming exports work without broad Blob, inline script or evaluation permissions. Keep development tooling out of these permissions. The negative probe is isolated from normal resource checks. Recheck both paths after dependency changes.
+
+Framing protection via `frame-ancestors`, report-only monitoring and a policy for the worker response require HTTP headers at the host. Meta elements do not provide those protections.

@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; worker-src 'self'">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="theme-color" content="#091519">
     <link rel="icon" href="%BASE_URL%swirl.svg" type="image/svg+xml">
@@ -55,7 +56,7 @@
           </div>
           <details id="session">
             <summary>Record &amp; replay</summary>
-            <p>Record starts a fresh tank. Motion includes strokes, settings and tracked hand points. No camera video is saved. Save JSON before switching engines to keep your motion. Files can be up to 16 MiB. Recording stops at 10 minutes, 60,000 events or the motion size limit, whichever comes first.</p>
+            <p>Record starts a fresh tank. If paused, choose Resume to begin. Motion includes strokes, settings and tracked hand points. No camera video is saved. Save JSON before switching engines to keep your motion. Files can be up to 16 MiB. Recording stops at 10 minutes, 60,000 events or the motion size limit, whichever comes first.</p>
             <div class="controls">
               <button id="record" type="button">Record</button>
               <button id="load" type="button">Open JSON</button>
@@ -91,7 +92,7 @@
           <noscript>Enable JavaScript to run the simulation.</noscript>
         </div>
         <figure>
-          <canvas width="768" height="768" aria-label="Ink tank. Drag to paint or enable the camera to use your hand."></canvas>
+          <canvas role="img" width="768" height="768" aria-label="Live simulation" aria-describedby="guide"></canvas>
           <figcaption><span id="mode">Pointer</span><span id="resolution">256 × 256</span><span id="tick"></span></figcaption>
           <p id="warning" role="alert"></p>
         </figure>

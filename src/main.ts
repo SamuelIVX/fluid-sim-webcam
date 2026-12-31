@@ -1,5 +1,6 @@
 // Wire the mouse-only CPU demo independently of WebGL support.
 
+import { motionPreference } from "./app/motionPreference";
 import { type GraphicsStatus, graphicsStatus } from "./capabilities";
 import { LiveClock } from "./common/LiveClock";
 import { demoParams, drag, paint, pointerDrag } from "./cpu/cpuDemo";
@@ -39,7 +40,7 @@ let grid = makeGrid();
 let clock = new LiveClock();
 const image = ctx.createImageData(grid.N, grid.N);
 let fields: Snapshot;
-let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let paused = false;
 let previous: { x: number; y: number } | undefined;
 
 const render = () => {
@@ -121,6 +122,11 @@ function frame(ms: number) {
   if (clock.tick !== start) render();
   requestAnimationFrame(frame);
 }
+motionPreference((reduce) => {
+  if (!reduce) return;
+  paused = true;
+  sync();
+});
 sync();
 swirl();
 requestAnimationFrame(frame);
