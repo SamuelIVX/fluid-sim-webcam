@@ -1,8 +1,18 @@
 // Verify the production studio's local downloads and recovery paths.
 import { readFile } from "node:fs/promises";
-import { expect, type Page, test } from "@playwright/test";
+import { test as base, expect, type Page } from "@playwright/test";
+import { unzipSync } from "fflate";
 import { validated } from "../../src/record/serialize";
 import { clip } from "../record/fixture";
+import { watchPolicy } from "./policy";
+
+const test = base.extend({
+  page: async ({ page }, use) => {
+    const check = await watchPolicy(page);
+    await use(page);
+    check();
+  },
+});
 
 async function download(page: Page, button: string) {
   const [file] = await Promise.all([
@@ -18,6 +28,7 @@ async function load(page: Page, data: unknown) {
     buffer: Buffer.from(JSON.stringify(data)),
   });
 }
+
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./gpu.html");
@@ -26,6 +37,7 @@ test.beforeEach(async ({ page }) => {
 test("diagnosticDownload is opt-in and reloads the recorded motion locally", async ({
   page,
 }) => {
+  await page.getByRole("button", { name: "Resume" }).click();
   await page.locator("#record").click();
   await expect(page.locator("#clear")).toBeDisabled();
   await expect(page.getByRole("combobox", { name: "Mode" })).toHaveValue(
@@ -95,6 +107,7 @@ test("invalid imports and cancelled replay leave the paused live tank intact", a
   await expect(page.locator("#tick")).toHaveText("Tick 2");
 });
 test("graphics loss seals the last completed tick", async ({ page }) => {
+  await page.getByRole("button", { name: "Resume" }).click();
   await page.locator("#record").click();
   await expect(page.locator("#tick")).toHaveText(/Tick [1-9]\d+/);
   await page
@@ -204,6 +217,7 @@ test("Gray–Scott presets and custom rates survive saving and reopening", async
   await page.locator("#preset").selectOption("Cells");
   await expect(page.locator("#feed")).toHaveValue("0.03");
   await expect(page.locator("#kill")).toHaveValue("0.062");
+  await page.getByRole("button", { name: "Resume" }).click();
   await page.locator("#record").click();
   await page.locator("#feed").fill("0.04");
   await expect(page.locator("#preset")).toHaveValue("");
@@ -250,6 +264,7 @@ test("Physarum exposes eight controls and records a reduced swarm", async ({
     "aria-valuetext",
     "10000",
   );
+  await page.getByRole("button", { name: "Resume" }).click();
   await page.locator("#record").click();
   const edits = {
     count: 20000,
@@ -305,6 +320,7 @@ test("a failed additive probe disables only Physarum and explains why", async ({
 test("a Fluid recording switched into Physarum reopens as version 3", async ({
   page,
 }) => {
+  await page.getByRole("button", { name: "Resume" }).click();
   await page.locator("#record").click();
   await page.locator("#simulation").selectOption("physarum");
   await page.locator("#count").fill("8192");
@@ -345,6 +361,7 @@ test("L-system ranges reject collapsed bounds and reopen a version 4 recording",
   await page.locator("#maxDepth").fill("6");
   await page.locator("#minSpread").fill("5");
   await page.locator("#minAngle").fill("15");
+  await page.getByRole("button", { name: "Resume" }).click();
   await page.locator("#record").click();
   await page.locator("#maxDepth").fill("7");
   const tick = page.locator("#tick");
@@ -384,6 +401,7 @@ test("leaving protects active and unsaved motion until Save JSON", async ({
 }) => {
   const record = page.locator("#record");
   const cpu = page.getByRole("link", { name: "CPU" });
+  await page.getByRole("button", { name: "Resume" }).click();
   await record.click();
   await expect(page.locator("#tick")).toHaveText(/Tick [1-9]\d+/);
   for (const active of [true, false]) {
@@ -447,6 +465,7 @@ test("failedReplacement keeps the unsaved motion, warning and import controls", 
 }) => {
   const record = page.locator("#record"),
     status = page.locator("#session-status");
+  await page.getByRole("button", { name: "Resume" }).click();
   await record.click();
   await expect(page.locator("#tick")).toHaveText(/Tick [1-9]\d+/);
   await record.click();
@@ -482,3 +501,105 @@ test("failedReplacement keeps the unsaved motion, warning and import controls", 
   await load(page, clip(3));
   await expect(status).toContainText("3 ticks");
 });
+
+test("liveMotionPreference keeps the recording and cancels only moving preview", async ({
+  page,
+}) => {
+  const pause = page.locator("#pause"),
+    record = page.locator("#record");
+  await record.click();
+  await expect(page.locator("#session-status")).toContainText("Resume");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(pause).toHaveText("Resume");
+  await pause.click();
+  await expect(page.locator("#tick")).toHaveText(/Tick [1-9]\d*/);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(pause).toHaveText("Resume");
+  await expect(record).toHaveText("Stop recording");
+  const before = await page.locator("#tick").innerText();
+  await record.click();
+  const saved = validated(await download(page, "#save"));
+  expect(before).toBe(`Tick ${saved.totalTicks}`);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await load(page, clip(600));
+  await page.locator("#replay").click();
+  await expect(page.locator("#progress")).toContainText("/ 600 frames");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator("#session-status")).toHaveText("Cancelled.");
+  await expect(page.locator("#replay")).toBeFocused();
+  await expect(page.locator("#tick")).toHaveText(before);
+});
+
+for (const format of ["png", "webm"]) {
+  test(`localFeaturePolicy preserves ${format} timing during reduced motion`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.locator("#pause").click();
+    await page.evaluate(() => {
+      const times: number[] = [];
+      const chunks: number[][] = [];
+      const gate = new Promise<void>((resolve) =>
+        Object.assign(window, { release: resolve }),
+      );
+      Object.assign(window, { times, chunks });
+      if (window.VideoEncoder) {
+        const encode = VideoEncoder.prototype.encode;
+        VideoEncoder.prototype.encode = function (frame, options) {
+          times.push(frame.timestamp);
+          encode.call(this, frame, options);
+        };
+      }
+      Object.defineProperty(window, "showSaveFilePicker", {
+        value: async () => ({
+          createWritable: async () => ({
+            async write(data: Uint8Array | { data: Uint8Array }) {
+              chunks.push(
+                Array.from(data instanceof Uint8Array ? data : data.data),
+              );
+              document.body.dataset.writing = "yes";
+              await gate;
+            },
+            async close() {
+              document.body.dataset.closed = "yes";
+            },
+            async abort() {
+              document.body.dataset.aborted = "yes";
+            },
+          }),
+        }),
+      });
+    });
+    await load(page, clip(4));
+    await page.locator(`#${format}`).click();
+    await expect(page.locator("body")).toHaveAttribute("data-writing", "yes");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(page.locator("#pause")).toHaveText("Resume");
+    await page.evaluate(() => Reflect.get(window, "release")());
+    await expect(page.locator("#session-status")).toHaveText(
+      "Export complete.",
+    );
+    await expect(page.locator("body")).toHaveAttribute("data-closed", "yes");
+    await expect(page.locator("#pause")).toHaveText("Resume");
+    const times = [0, 16667, 33333, 50000];
+    if (format === "webm") {
+      expect(await page.evaluate(() => Reflect.get(window, "times"))).toEqual(
+        times,
+      );
+    } else {
+      const chunks: number[][] = await page.evaluate(() =>
+        Reflect.get(window, "chunks"),
+      );
+      const archive = unzipSync(Uint8Array.from(chunks.flat()));
+      const manifest = JSON.parse(
+        new TextDecoder().decode(archive["timing.json"]),
+      );
+      expect(
+        manifest.frames.map((frame: { timestamp: number }) => frame.timestamp),
+      ).toEqual(times);
+      expect(
+        Object.keys(archive).filter((n) => n.endsWith(".png")),
+      ).toHaveLength(4);
+    }
+  });
+}

@@ -47,6 +47,8 @@ export function sessionPanel(
   let saved: MotionRecording | undefined;
   let unsaved = false;
   let session: FluidApp | undefined;
+  let previewing = false;
+  let paused = false;
   let job: AbortController | undefined;
   // New contexts per replay can evict the live tank before garbage collection.
   let playback: HTMLCanvasElement | undefined;
@@ -67,7 +69,9 @@ export function sessionPanel(
     load.disabled = !!session;
     tools.hidden = !!session || !saved;
     status.textContent = session
-      ? "Recording motion…"
+      ? paused
+        ? "Recording paused. Choose Resume to continue."
+        : "Recording motion…"
       : saved
         ? `${saved.totalTicks} ticks · ${(saved.totalTicks / saved.tickRate).toFixed(2)} s · ${saved.liveGridN}² grid`
         : "No motion loaded.";
@@ -178,6 +182,7 @@ export function sessionPanel(
     signal.addEventListener("abort", abort);
     try {
       const preview = output === "preview";
+      previewing = preview;
       const picker = (window as Window & { showSaveFilePicker?: Picker })
         .showSaveFilePicker;
       if (!preview && !picker)
@@ -207,7 +212,8 @@ export function sessionPanel(
       );
       if (!playback) {
         playback = document.createElement("canvas");
-        playback.setAttribute("aria-label", "Recorded ink motion");
+        playback.setAttribute("role", "img");
+        playback.setAttribute("aria-label", "Recorded simulation");
         playback.addEventListener("webglcontextlost", () => {
           playback = undefined;
         });
@@ -273,6 +279,7 @@ export function sessionPanel(
       dialog.close();
       get("screen").replaceChildren();
       if (playback) playback.width = playback.height = 1;
+      previewing = false;
       job = undefined;
       live.pause(false);
     }
@@ -282,6 +289,13 @@ export function sessionPanel(
   get("png").onclick = () => run("png");
   return {
     stop,
+    cancelPreview() {
+      if (previewing) cancel();
+    },
+    paused(value: boolean) {
+      paused = value;
+      if (session) update();
+    },
     checkLimit() {
       if (session?.recorder.limit) stop();
     },

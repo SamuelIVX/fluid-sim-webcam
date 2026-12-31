@@ -68,8 +68,10 @@ Collect `securitypolicyviolation` events before navigation and monitor worker fa
 ## Current State
 
 - [verified] At `d89afcb` 12 covers keyboard engine selection, current-page indication and narrow layout. Recording tests already check focus restoration and accessible values.
-- [verified] Neither entry point declares a CSP meta policy or observes preference changes after startup.
-- [unverified] The minimum usable detector policy and full axe results require a built-browser run.
+- [verified] Both built pages now declare an enforcing policy immediately after charset and observe motion preference changes. Record preserves a pause. Reduction cancels active preview and keeps offline exports running.
+- [verified] The synthetic detector and both export formats work with same-origin sources. Eleven axe states reported no violations. Gradient contrast and policy scope are documented in [CONTRIBUTING](../../../CONTRIBUTING.md#browser-checks).
+- [verified] Chromium keyboard navigation at 320 CSS pixels and a separate 200% browser zoom check (1280 to 640 CSS pixels) kept focus visible.
+- [unverified] Physical assistive technology and spoken announcements require manual checks.
 
 ## Tests
 

@@ -1,6 +1,7 @@
 // Use a generated video track. No test requests a physical camera.
 import { expect, type Request, test } from "@playwright/test";
 import { measure, withinBudget } from "../assetBudget";
+import { watchPolicy } from "./policy";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -33,6 +34,7 @@ test.beforeEach(async ({ page }) => {
 test("localCapture defers detector downloads, detects empty frames and releases the stream", async ({
   page,
 }) => {
+  const check = await watchPolicy(page);
   const requests: Request[] = [];
   page.on("request", (r) => requests.push(r));
 
@@ -87,6 +89,7 @@ test("localCapture defers detector downloads, detects empty frames and releases 
       await caches.keys(),
     ]),
   ).toEqual([0, 0, [], []]);
+  check();
 });
 
 test("blocked inference stops capture, keeps pointer controls usable and permits retry", async ({

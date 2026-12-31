@@ -24,6 +24,7 @@
     "prebuild": "node scripts/tracking-assets.mjs"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.12",
     "@playwright/test": "1.66.1",
     "@stryker-mutator/core": "10.3.0",

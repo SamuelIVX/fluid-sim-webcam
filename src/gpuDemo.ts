@@ -1,6 +1,8 @@
 // The page owns one render loop. Rebuilding the tank never starts another one.
+
 import { FluidApp } from "./app/FluidApp";
 import { ModeHost } from "./app/ModeHost";
+import { motionPreference } from "./app/motionPreference";
 import { parity } from "./common/params";
 import { sessionPanel } from "./record/panel";
 import { presets } from "./sim/modes/chemistry";
@@ -58,7 +60,7 @@ const status = element("status"),
   tick = element("tick"),
   hand = element("use-hand"),
   mode = element("mode");
-let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let paused = false;
 let ready = false,
   automatic = false,
   usingHand = false;
@@ -203,7 +205,6 @@ const sessions = sessionPanel(registry, {
   grid: () => n,
   physarum: () => app.host.id === "physarum",
   fresh() {
-    paused = false;
     initialize(false);
     if (!ready) throw new Error("Could not start a fresh tank");
     return app;
@@ -222,6 +223,7 @@ function sync() {
   ))
     field.disabled = !ready;
   single.disabled = clear.disabled = !ready || sessions.recording;
+  sessions.paused(paused);
   pause.textContent = paused ? "Resume" : "Pause";
 }
 function show() {
@@ -366,5 +368,11 @@ canvas.addEventListener("webglcontextrestored", () => {
   }
 });
 clear.onclick = () => initialize(false);
+motionPreference((reduce) => {
+  if (!reduce) return;
+  paused = true;
+  sessions.cancelPreview();
+  sync();
+});
 initialize(true);
 requestAnimationFrame(frame);
