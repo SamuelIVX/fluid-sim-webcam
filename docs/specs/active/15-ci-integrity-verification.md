@@ -80,14 +80,17 @@ For an isolated advection test, supply an independent flow that moves the backtr
 
 ### Licensing
 
-Record the owner's exact license, attribution and year before adding the root text. MIT is a candidate only. Keep `private` unchanged. Inventory the model, loader, WASM and bundled dependencies, retain required notices in the production artifact and document their terms separately. Do not relicense third-party material or claim that a later repository revert withdraws rights already granted.
+Record the owner's exact license, attribution and year before adding the root text. The owner selected MIT with Copyright (c) 2026 Samuel Hernandez. Keep `private` unchanged. Inventory the model, loader, WASM and bundled dependencies, retain required notices in the production artifact and document their terms separately. Do not relicense third-party material or claim that a later repository revert withdraws rights already granted.
 
 ## Current State
 
-- [verified] The pinned reusable workflow requests security-events write access. The current caller limits CodeQL to push events. The default branch build depends on that job for publishing.
-- [verified] The package lock pins MediaPipe. The staging script copies one WASM module and one JavaScript loader plus LICENSE and NOTICE. Only the separately fetched model has a dedicated digest.
-- [verified] At `d89afcb` 01 specifies averaged corners and `ghostCells` exercises them. The root package has no selected license.
-- [unverified] Hosted PR permission behavior, independent loader/module digests, final license choice and notice inventory remain open.
+- [verified] The pinned reusable workflow requests security-events write access. At `9848589` the caller limited CodeQL to pushes. The default branch build depends on that job for publishing.
+- [verified] The package lock pins MediaPipe. The staging script copies one WASM module and one JavaScript loader plus LICENSE and NOTICE. Before this change only the separately fetched model had a dedicated digest.
+- [verified] At `d89afcb` 01 specifies averaged corners and `ghostCells` exercises them. The root package at that revision had no selected license.
+- [verified] Default scanning was unconfigured. The [main scan](https://github.com/SamuelIVX/fluid-sim-webcam/actions/runs/53039551630/job/164235370987) succeeded under GitHub Actions app 15368. The owner chose local read-only PR steps. See the [event matrix](../../../CONTRIBUTING.md#verification-before-merge). No branch rules changed.
+- [verified] The registry tarball matched the lockfile SHA-512 for Tasks Vision 1.5.0 before extracting the two runtime files for SHA-256. The source and destination corruption tests cover all three pins. CPU and WebGL2 passed all 12 corner samples.
+- [verified] The project uses MIT. [Third-party notices](../../../public/THIRD-PARTY.txt) identify separately distributed material.
+- [unverified] Hosted PR upload requires a PR revision. Fork and bot token behavior needs corresponding contributions. GitHub license detection requires the license on main.
 
 ## Tests
 

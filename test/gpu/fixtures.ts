@@ -9,7 +9,12 @@ import { program } from "../../src/gpu/programs";
 import advection from "../../src/gpu/shaders/advect.glsl?raw";
 import { assertParity } from "./contract";
 
-function upload(gl: GL, target: Fbo, format: number, data: Float32Array) {
+export function upload(
+  gl: GL,
+  target: Fbo,
+  format: number,
+  data: Float32Array,
+) {
   gl.bindTexture(gl.TEXTURE_2D, target.texture);
   gl.texSubImage2D(
     gl.TEXTURE_2D,

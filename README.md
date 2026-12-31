@@ -82,7 +82,7 @@ The graph shows the original prerequisite chains. Each spec lists its direct dep
 06–10, 12 → 13 → 14 → 15 → 16 ← 11
 ```
 
-Spec 15 requires an owner-selected license and independent integrity checks for all three detector assets. Spec 16 records outstanding hardware measurements and evaluates possible optimizations before any production changes.
+Spec 15 covers PR scanning, independent detector checksums and corner parity. Spec 16 records outstanding hardware measurements and evaluates possible optimizations before any production changes.
 
 | Release | Phases | Deliverable |
 | --- | --- | --- |
@@ -133,7 +133,11 @@ Compare 01 CPU and 02 WebGL2 using identical inputs. Fix N=128, dt=1/60 s, Jacob
 
 1. Add velocity impulses, diffuse, project, self-advect, project again. Add dye, diffuse, advect with final velocity and decay once. Use cells/s. Backtrace dt·v cells or dt·v/N in UV. Reflect the normal component at solid walls and copy tangential and scalar values.
 2. With unit cell spacing compute D=(uR−uL+vT−vB)/2. Start pressure at zero for each projection. Update p=(pL+pR+pB+pT−D)/4 with copied scalar edges. Subtract ((pR−pL)/2,(pT−pB)/2) from velocity. Recompute D from the result. For the separate 40-sweep residual test start at rest and set u at one central cell to 0.0025 cells/s. Report peak absolute D before and after. The expected change from 0.00125 to about 0.000757 is a reduction of roughly 39.5%. This small impulse checks the sign and scale. Run the 01 stress fixture separately.
-3. For isolated advection translate an interior dye pulse one cell and half a cell using constant 60 and 30 cells/s horizontal flow. For isolated divergence use a central unit horizontal impulse. Require maximum absolute interior error ≤0.001 against the CPU for each pass.
+3. For isolated advection translate an interior dye pulse one cell and half a cell using constant 60 and 30 cells/s horizontal flow. For isolated divergence use a central unit horizontal impulse. Require maximum absolute interior error ≤0.001 against the CPU for each pass. At each corner start with velocity (4, −2) and scalar 8. The wall reflections (−4, −2) and (4, 2) average to (0, 0) at the diagonal ghost cell. Scalar stays 8. Backtracing half a cell outward on both axes gives four equal weights and velocity (1, −0.5). Crossing only x gives (0, −2), only y gives (4, 0). Check CPU and both GPU precisions against these values and each other within 0.001.
 4. For the 60-tick trajectory add (1,0.5) cells/s and unit scalar dye at zero-based interior (32+k,64) on ticks k=0…29, then coast. Divide the sum of Euclidean velocity error magnitudes by max(1e−12, sum of CPU velocity magnitudes) across interior cells. Require ≤0.02. Reject nonfinite fields. Report the first failing stage.
 5. For 08 compare one Euler step against a CPU copy of the equations on a 5×5 field with a central seed. Round the reference to the same texture format and require absolute channel error ≤0.0001. For 09 compare one seeded agent step against CPU steering with position and wrapped angle error ≤0.0001 on a 16² grid.
 6. Use the 06 integer tick rate to derive dt. Compare replay hashes only on the same backend, precision, seed, tick stream and quality settings. Across resolutions compare normalized controls, event order and timing. Higher resolution can change the fluid trajectory.
+
+## License
+
+Fluid Sim Webcam is available under the [MIT License](LICENSE), copyright © 2026 Samuel Hernandez. Keep the copyright and permission notice with copies or substantial portions of the software. See [third-party notices](public/THIRD-PARTY.txt) for the detector, model and bundled libraries, including the source for Mediabunny. The build includes these notices in `dist/THIRD-PARTY.txt` and the referenced license files in `dist/mediapipe/`.

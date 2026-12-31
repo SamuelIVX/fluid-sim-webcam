@@ -79,3 +79,23 @@ Keep the enforcing meta element immediately after charset in both HTML files. De
 The camera uses a MediaStream. Local files, Blob downloads and streaming exports work without broad Blob, inline script or evaluation permissions. Keep development tooling out of these permissions. The negative probe is isolated from normal resource checks. Recheck both paths after dependency changes.
 
 Framing protection via `frame-ancestors`, report-only monitoring and a policy for the worker response require HTTP headers at the host. Meta elements do not provide those protections.
+
+## Verification before merge
+
+Run `npm run typecheck` for both the app and the strict no-emit JavaScript project. Browser imports inside the evidence script use the Pages base path, mapped to the checked-out TypeScript sources in `tsconfig.scripts.json`.
+
+| Event | JavaScript and TypeScript CodeQL | Permissions and publication |
+| --- | --- | --- |
+| Same-repository PR to main | Local `codeql-pr`, no build | Contents and actions read only. No deployment. |
+| Fork PR to main | Same after any required approval | Read-only token, no secrets. A rejected upload fails the job. |
+| Dependency bot PR to main | Same when Actions runs | Same read-only path. No token upgrade or deployment. |
+| Main push | Shared `codeql / analyze` | Only the scan gets security-events write. Publishing requires a successful scan, web, Renovate and baseline checks. |
+| Schedule or manual dispatch | No CodeQL job runs | Existing verification jobs only. No publication. |
+
+GitHub [allows PR-triggered code scanning uploads](https://docs.github.com/en/enterprise-cloud%40latest/code-security/reference/code-scanning/troubleshoot-analysis-errors/resource-not-accessible). Review the analysis and findings before merging. An incomplete upload is a failed check. No new required check or alert threshold has been configured. Keep the PR actions and queries aligned with the shared pin, without granting write permissions.
+
+## Updating tracking assets
+
+`npm ci` verifies the package archive. Independently verify the release tarball against the registry metadata and the lockfile's SHA-512 integrity in a clean directory. Extract the two `wasm/vision_wasm_module_internal.*` files there. Fetch the versioned model separately and compare its digest to the reviewed model pin. Compute SHA-256 on those inputs, never on staged outputs. Review all three ordered entries in `scripts/tracking-assets.json`, their source and version constraints in the script, the corruption fixtures and `public/THIRD-PARTY.txt` together.
+
+Run `npm run build` twice, first from a clean checkout and then with the cache. Compare the three published hashes to the manifest. Compare the notice index, project license, package license files and MediaPipe NOTICE in the artifact against their sources. Keep the MPL source link aligned with the shipped version.

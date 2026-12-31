@@ -1,0 +1,25 @@
+Fluid Sim Webcam distribution notices
+
+Project code is MIT licensed. See mediapipe/project-LICENSE.txt.
+The following components retain their own terms. Paths are relative to
+this notice in the built site.
+
+Google MediaPipe Tasks Vision 1.5.0 (JavaScript bundle, module loader and
+WASM) is distributed under Apache-2.0. See mediapipe/LICENSE and
+mediapipe/NOTICE for the upstream text, attribution and component notices.
+https://www.npmjs.com/package/@mediapipe/tasks-vision/v/1.5.0
+
+Google MediaPipe Hand Landmarker, float16 bundle version 1 (palm detector
+and hand landmarks), is a separate model asset. See the Apache-2.0 hand
+tracking model card and mediapipe/LICENSE.
+https://storage.googleapis.com/mediapipe-assets/Model%20Card%20Hand%20Tracking%20%28Lite_Full%29%20with%20Fairness%20Oct%202021.pdf
+https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+
+Mediabunny 1.66.8, Copyright (c) 2026-present, Vanilagy and contributors.
+MPL-2.0 applies to the covered code. See mediapipe/mediabunny-LICENSE.txt.
+The corresponding source is included in the src directory of the package
+at https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz
+
+fflate 0.8.4 (MIT)                  mediapipe/fflate-LICENSE.txt
+Valibot 1.6.0 (MIT)                 mediapipe/valibot-LICENSE.txt
+Vite 8.4.6 runtime helpers (MIT)    mediapipe/vite-LICENSE.txt
