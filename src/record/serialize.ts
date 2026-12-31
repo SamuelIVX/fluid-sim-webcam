@@ -4,6 +4,8 @@ import * as v from "valibot";
 import { centerCount } from "../app/SplatController";
 import { checkChemistry } from "../sim/modes/chemistry";
 
+import { checkSwarm } from "../sim/modes/swarm";
+
 const scalar = v.pipe(
   v.number(),
   v.finite(),
@@ -35,9 +37,23 @@ const chemical = v.strictObject({
   kill: v.number(),
   radiusFrac: v.number(),
 });
-const settingsSchema = v.lazy((input) =>
-  input && typeof input === "object" && "du" in input ? chemical : parameters,
-);
+const agents = v.strictObject({
+  count: v.number(),
+  sensorAngle: v.number(),
+  distance: v.number(),
+  turnAngle: v.number(),
+  stepSize: v.number(),
+  deposit: v.number(),
+  diffuse: v.number(),
+  decay: v.number(),
+});
+const settingsSchema = v.lazy((input) => {
+  if (input && typeof input === "object") {
+    if ("count" in input) return agents;
+    if ("du" in input) return chemical;
+  }
+  return parameters;
+});
 const initial = { mode: v.string(), seed: index, params: settingsSchema };
 const time = {
   tick: index,
@@ -49,7 +65,7 @@ const event = v.variant("kind", [
   v.strictObject({
     ...time,
     kind: v.literal("setting"),
-    key: v.union([v.keyof(parameters), v.keyof(chemical)]),
+    key: v.union([v.keyof(parameters), v.keyof(chemical), v.keyof(agents)]),
     value: v.unknown(),
   }),
   v.strictObject({
@@ -68,7 +84,7 @@ const event = v.variant("kind", [
   }),
 ]);
 const schema = v.strictObject({
-  schemaVersion: v.picklist([1, 2]),
+  schemaVersion: v.picklist([1, 2, 3]),
   tickRate: v.literal(60),
   captureFps: positive,
   liveGridN: axis,
@@ -89,22 +105,24 @@ export type Control = Extract<MotionEvent, { kind: "control" }>;
 export type ModeParameters = MotionRecording["params"];
 export type SettingKey = Extract<MotionEvent, { kind: "setting" }>["key"];
 const supported = (mode: string): boolean =>
-  mode === "fluid" || mode === "grayscott";
+  mode === "fluid" || mode === "grayscott" || mode === "physarum";
 
 export function recordingVersion(r: Pick<MotionRecording, "mode" | "events">) {
-  return r.mode === "grayscott" ||
-    r.events.some((e) => e.kind === "mode" && e.mode === "grayscott")
-    ? 2
-    : 1;
+  const includes = (id: string) =>
+    r.mode === id || r.events.some((e) => e.kind === "mode" && e.mode === id);
+  return includes("physarum") ? 3 : includes("grayscott") ? 2 : 1;
 }
 export function validateMode(mode: string, p: ModeParameters, path: string) {
-  const chemicalMode = mode === "grayscott";
-  const chemicalParams = "du" in p;
-  if (chemicalMode !== chemicalParams)
+  const isSwarm = "count" in p,
+    isChemical = "du" in p;
+  if (
+    isSwarm !== (mode === "physarum") ||
+    isChemical !== (mode === "grayscott")
+  )
     throw new Error(`${path}.params do not match ${mode}`);
-  if ("du" in p) checkChemistry(p, path);
+  if (isSwarm) checkSwarm(p, path);
+  if (isChemical) checkChemistry(p, path);
 }
-
 function check<T extends v.GenericSchema>(
   schema: T,
   input: unknown,
@@ -140,7 +158,10 @@ export function validated(input: unknown, supports = supported) {
       params = e.params;
     } else if (e.kind === "setting") {
       const updated = { ...params, [e.key]: e.value };
-      if ("du" in params) {
+      if ("count" in params) {
+        params = check(agents, updated, path);
+        checkSwarm(params, path);
+      } else if ("du" in params) {
         params = check(chemical, updated, path);
         checkChemistry(params, path);
       } else params = check(parameters, updated, path);
@@ -159,7 +180,7 @@ export function preflight(r: MotionRecording, n: number, iters?: number) {
   function settings(path: string) {
     if ("iters" in params && iters !== undefined && iters < params.iters)
       throw new Error(`${path}.iters cannot be reduced`);
-    if (!Math.fround(params.radiusFrac * n))
+    if ("radiusFrac" in params && !Math.fround(params.radiusFrac * n))
       throw new Error(`${path}.radiusFrac`);
   }
   settings("params");
@@ -180,7 +201,13 @@ export function preflight(r: MotionRecording, n: number, iters?: number) {
       params = { ...params, [e.key]: e.value };
       settings(path);
     } else {
-      if (mode === "fluid" && e.active && last && !e.strokeStart) {
+      if (
+        mode === "fluid" &&
+        "radiusFrac" in params &&
+        e.active &&
+        last &&
+        !e.strokeStart
+      ) {
         const scale = n / r.liveGridN;
         const d = Math.hypot(
           e.gridPos.x * scale - last.gridPos.x * scale,

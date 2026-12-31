@@ -125,7 +125,7 @@ export function seedProbe() {
   }
 }
 
-export async function chemicalLifecycle() {
+export async function chemicalLifecycle(agents = false) {
   const grid = { simN: 64, canvasW: 64, canvasH: 64 };
   const registry = createRegistry();
   const canvas = document.createElement("canvas");
@@ -135,7 +135,37 @@ export async function chemicalLifecycle() {
     depth: false,
   });
   if (!gl) throw new Error("No WebGL2");
-  const counts = watchResources(gl);
+  const resources = watchResources(gl);
+  const buffers: WebGLBuffer[] = [],
+    feedback: WebGLTransformFeedback[] = [],
+    arrays: WebGLVertexArrayObject[] = [];
+  const buffer = gl.createBuffer.bind(gl),
+    tf = gl.createTransformFeedback.bind(gl),
+    vao = gl.createVertexArray.bind(gl);
+  gl.createBuffer = () => {
+    const b = buffer();
+    buffers.push(b);
+    return b;
+  };
+  gl.createTransformFeedback = () => {
+    const f = tf();
+    feedback.push(f);
+    return f;
+  };
+  gl.createVertexArray = () => {
+    const a = vao();
+    arrays.push(a);
+    return a;
+  };
+  const counts = () =>
+    agents
+      ? [
+          ...resources(),
+          buffers.filter((b) => gl.isBuffer(b)).length,
+          feedback.filter((f) => gl.isTransformFeedback(f)).length,
+          arrays.filter((a) => gl.isVertexArray(a)).length,
+        ]
+      : resources();
   const host = new ModeHost(registry, gl, grid);
   const app = new FluidApp(host);
   const frame = () => {
@@ -149,7 +179,7 @@ export async function chemicalLifecycle() {
   app.frame(0);
   app.frame(17);
   const live = [frame()];
-  app.select("grayscott", 1);
+  app.select(agents ? "physarum" : "grayscott", 1);
   app.source(18, "camera");
   app.hand({
     timestampMs: 21,
@@ -159,8 +189,13 @@ export async function chemicalLifecycle() {
   });
   app.frame(34);
   live.push(frame());
-  app.parameter("feed", 0.03);
-  app.parameter("kill", 0.062);
+  if (agents) {
+    app.parameter("count", 16384);
+    app.parameter("distance", 5);
+  } else {
+    app.parameter("feed", 0.03);
+    app.parameter("kill", 0.062);
+  }
   app.frame(51);
   live.push(frame());
   app.select("fluid", 2);

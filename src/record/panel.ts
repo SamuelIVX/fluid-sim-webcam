@@ -30,6 +30,7 @@ export function sessionPanel(
     fresh: () => FluidApp;
     canvas: HTMLCanvasElement;
     grid: () => number;
+    physarum: () => boolean;
     pause: (busy: boolean) => void;
   },
 ) {
@@ -166,6 +167,7 @@ export function sessionPanel(
         ctx.getParameter(ctx.MAX_TEXTURE_SIZE),
         {
           simN: live.grid(),
+          physarum: live.physarum(),
           canvasW: live.canvas.width,
           canvasH: live.canvas.height,
         },

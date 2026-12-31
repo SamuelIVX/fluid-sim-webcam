@@ -4,6 +4,7 @@ import { ModeHost } from "./app/ModeHost";
 import { parity } from "./common/params";
 import { sessionPanel } from "./record/panel";
 import { presets } from "./sim/modes/chemistry";
+import { probeSwarm } from "./sim/modes/PhysarumSimulation";
 import { createRegistry } from "./sim/registry";
 import { trackingPanel } from "./trackingPanel";
 
@@ -57,6 +58,8 @@ let ready = false,
   usingHand = false;
 let n = 256;
 let app: FluidApp;
+// The host records requested modes before init, but settings belong to the last successful selection.
+let settingsMode: string | undefined;
 function ink() {
   if (!ready || !("solver" in app.settings)) return;
   const rgb = parseInt(color.value.slice(1), 16);
@@ -84,11 +87,14 @@ color.oninput = () => {
 function sliders() {
   const chemical = app.host.id === "grayscott";
   element("patterns").hidden = !chemical;
-  element("ink").hidden = chemical;
-  element("guide").textContent = chemical
-    ? "Drag or move your finger to seed a pattern. Adjust Feed and Kill to change how it grows."
-    : "Drag to paint with a mouse, pen or touch. Faster strokes make brighter ink.";
-  clear.textContent = chemical ? "Reset" : "Clear";
+  const agents = app.host.id === "physarum";
+  element("ink").hidden = chemical || agents;
+  element("guide").textContent = agents
+    ? "Drag or hold your fingertip near the trails to steer the swarm. Release to let it roam."
+    : chemical
+      ? "Drag or move your finger to seed a pattern. Adjust Feed and Kill to change how it grows."
+      : "Drag to paint with a mouse, pen or touch. Faster strokes make brighter ink.";
+  clear.textContent = chemical || agents ? "Reset" : "Clear";
   syncPreset();
   const panel = element("parameters");
   panel.replaceChildren();
@@ -110,7 +116,11 @@ function sliders() {
       Number(Reflect.get(app.settings, key) ?? spec.default) * scale,
     );
     function showValue() {
-      value.textContent = field.value + suffix;
+      value.textContent =
+        field.value +
+        (spec.units === "cells" && field.valueAsNumber === 1
+          ? " cell"
+          : suffix);
       field.setAttribute("aria-valuetext", value.textContent);
     }
     field.oninput = () => {
@@ -176,6 +186,7 @@ let busy = false;
 const sessions = sessionPanel(registry, {
   canvas,
   grid: () => n,
+  physarum: () => app.host.id === "physarum",
   fresh() {
     paused = false;
     initialize(false);
@@ -218,6 +229,7 @@ function state(event: "lost" | "failed" | "ready", error?: unknown) {
     if (error instanceof RangeError) status.textContent = error.message;
   }
   if (ready) {
+    settingsMode = app.host.id;
     sliders();
     ink();
     element("warning").textContent = "";
@@ -254,6 +266,23 @@ single.onclick = () => {
 };
 document.addEventListener("visibilitychange", sync);
 
+function checkSupport(gl: WebGL2RenderingContext) {
+  const option = simulation.querySelector<HTMLOptionElement>(
+    'option[value="physarum"]',
+  );
+  if (!option) return;
+  const reason = element("swarm-support");
+  try {
+    probeSwarm(gl);
+    option.disabled = false;
+    reason.hidden = true;
+  } catch (error) {
+    option.disabled = true;
+    reason.hidden = false;
+    reason.textContent = `Physarum unavailable. ${error instanceof Error ? error.message : String(error)}`;
+    if (simulation.value === "physarum") simulation.value = "fluid";
+  }
+}
 function initialize(initial: boolean) {
   if (!canvas) return;
   try {
@@ -273,8 +302,11 @@ function initialize(initial: boolean) {
     )
       n = 128;
     element("resolution").textContent = `${n} × ${n}`;
-    const previous = app?.settings;
+    checkSupport(gl);
+    const previous =
+      settingsMode === simulation.value ? app.settings : undefined;
     app?.stop(performance.now());
+    settingsMode = undefined;
     app = new FluidApp(
       new ModeHost(registry, gl, { simN: n, canvasW: 768, canvasH: 768 }),
       {
@@ -283,9 +315,7 @@ function initialize(initial: boolean) {
         },
       },
     );
-    const reuse =
-      previous && "du" in previous === (simulation.value === "grayscott");
-    app.select(simulation.value, 0, reuse ? previous : undefined);
+    app.select(simulation.value, 0, previous);
     if (initial) app.host.intro();
     if (usingHand) app.source(performance.now(), "camera");
     state("ready");
@@ -294,6 +324,7 @@ function initialize(initial: boolean) {
   }
 }
 simulation.onchange = () => {
+  if (retry.disabled) return; // Apply a pending selection when WebGL returns.
   try {
     app.select(simulation.value, 0);
     state("ready");
@@ -308,7 +339,12 @@ canvas.addEventListener("webglcontextlost", (event) => {
 });
 canvas.addEventListener("webglcontextrestored", () => {
   try {
-    app.host.restore();
+    const gl = canvas.getContext("webgl2");
+    if (!gl) throw new Error("WebGL2 unavailable");
+    checkSupport(gl);
+    if (settingsMode === simulation.value && app.host.id === simulation.value)
+      app.host.restore();
+    else app.select(simulation.value, 0);
     state("ready");
   } catch (error) {
     state("failed", error);

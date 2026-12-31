@@ -54,3 +54,52 @@ test("a paused demo redraws tick zero on context restoration", async ({
   await page.locator("#step").click();
   await expect(page.locator("#tick")).toHaveText("Tick 1");
 });
+test("a failed switch to Physarum recovers on the first retry", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./gpu.html");
+  await page.evaluate(() => {
+    const gl = document.querySelector("canvas")?.getContext("webgl2");
+    if (!gl) throw new Error("Missing WebGL2");
+    const create = gl.createTransformFeedback.bind(gl);
+    Object.defineProperty(gl, "createTransformFeedback", {
+      configurable: true,
+      value: () => {
+        Object.defineProperty(gl, "createTransformFeedback", { value: create });
+        return null;
+      },
+    });
+  });
+  await page.locator("#simulation").selectOption("physarum");
+  await page.locator("#retry").click();
+  await expect(page.locator("#retry")).toBeHidden();
+  await expect(page.locator("#count")).toHaveValue("1000000");
+  await page.locator("#step").click();
+  await expect(page.locator("#tick")).toHaveText("Tick 1");
+});
+test("switching during context loss restores matching defaults", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./gpu.html");
+  await page.locator("canvas").evaluate(async (canvas: HTMLCanvasElement) => {
+    const ext = canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context");
+    if (!ext) throw new Error("Missing context loss extension");
+    const lost = new Promise((resolve) =>
+      canvas.addEventListener("webglcontextlost", resolve, { once: true }),
+    );
+    ext.loseContext();
+    await lost;
+    const menu = document.querySelector<HTMLSelectElement>("#simulation");
+    if (!menu) throw new Error("Missing mode selector");
+    menu.value = "physarum";
+    menu.dispatchEvent(new Event("change"));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    ext.restoreContext();
+  });
+  await expect(page.locator("#count")).toHaveValue("1000000");
+  await expect(page.locator("#decay")).toHaveValue("90");
+  await page.locator("#step").click();
+  await expect(page.locator("#tick")).toHaveText("Tick 1");
+});

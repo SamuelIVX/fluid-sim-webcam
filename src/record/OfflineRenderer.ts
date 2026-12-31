@@ -33,7 +33,7 @@ export function plan(
   r: MotionRecording,
   o: OfflineOpts,
   textureLimit: number,
-  live: GridConfig,
+  live: GridConfig & { physarum?: boolean },
 ) {
   if (o.tickRate !== 60) throw new Error("tickRate must be 60");
   if (
@@ -58,8 +58,12 @@ export function plan(
   }
   const pixels = grid.canvasW * grid.canvasH;
   // Pairs for velocity, dye and pressure plus divergence. Reserve 4 RGBA buffers per canvas.
+  // A swarm can retain two buffers of two million vec3s after decreasing the count.
+  const storage = (n: number, agents = false) =>
+    agents ? Math.max(40 * n * n, 12 * n * n + 48000000) : 40 * n * n;
   const bytes =
-    40 * (grid.simN ** 2 + live.simN ** 2) +
+    storage(grid.simN, r.schemaVersion === 3) +
+    storage(live.simN, live.physarum) +
     16 * (pixels + live.canvasW * live.canvasH);
   if (bytes > byteLimit)
     throw new Error("Estimated working storage exceeds 512 MiB. Reduce scale.");
@@ -109,7 +113,7 @@ async function interruptible<T>(signal: AbortSignal, start: () => Promise<T>) {
 export class OfflineRenderer {
   constructor(
     private textureLimit: number,
-    private live: GridConfig,
+    private live: GridConfig & { physarum?: boolean },
   ) {}
   async render(
     factory: Factory,
@@ -152,7 +156,13 @@ export class OfflineRenderer {
           controls,
           "iters" in params
             ? { ...params, iters: o.jacobiIters ?? params.iters }
-            : params,
+            : "count" in params
+              ? {
+                  ...params,
+                  distance: params.distance * o.gridScale,
+                  stepSize: params.stepSize * o.gridScale,
+                }
+              : params,
         );
         const time = stamp(tick);
         await interruptible(signal, () =>

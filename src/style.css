@@ -183,6 +183,9 @@ a {
 #preset {
   grid-column: 2 / -1;
 }
+#parameters:has(#count) {
+  grid-template-columns: auto minmax(0, 1fr) 4.6rem;
+}
 .paint[hidden] {
   display: none;
 }

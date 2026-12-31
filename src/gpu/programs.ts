@@ -3,12 +3,18 @@ import type { Fbo, Resources } from "./gl";
 import base from "./shaders/base.vert?raw";
 import common from "./shaders/common.glsl?raw";
 
-export function program(resources: Resources, name: string, fragment: string) {
+export function link(
+  resources: Resources,
+  name: string,
+  vertex: string,
+  fragment: string,
+  feedback?: string,
+) {
   const gl = resources.gl;
   const handle = resources.program();
   for (const [type, code] of [
-    [gl.VERTEX_SHADER, base],
-    [gl.FRAGMENT_SHADER, `${common}\n${fragment}`],
+    [gl.VERTEX_SHADER, vertex],
+    [gl.FRAGMENT_SHADER, fragment],
   ] as const) {
     const shader = gl.createShader(type);
     if (!shader) throw new Error(`${name} shader allocation failed`);
@@ -22,9 +28,16 @@ export function program(resources: Resources, name: string, fragment: string) {
       gl.deleteShader(shader);
     }
   }
+  if (feedback)
+    gl.transformFeedbackVaryings(handle, [feedback], gl.INTERLEAVED_ATTRIBS);
   gl.linkProgram(handle);
   if (!gl.getProgramParameter(handle, gl.LINK_STATUS))
     throw new Error(`${name} link: ${gl.getProgramInfoLog(handle)}`);
+  return handle;
+}
+export function program(resources: Resources, name: string, fragment: string) {
+  const gl = resources.gl;
+  const handle = link(resources, name, base, `${common}\n${fragment}`);
   const locations = new Map<string, WebGLUniformLocation | null>();
   function uniform(key: string) {
     if (!locations.has(key))
