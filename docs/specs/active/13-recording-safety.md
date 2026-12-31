@@ -76,6 +76,7 @@ The exact file version is the highest minimum required by the initial mode and c
 ## Current State
 
 - [verified] At `d89afcb`, `serialize.ts` validates versions 1–4 and a literal 60 Hz. `fluid.ts` steps replay with a literal 1/60. Specs 08–10 already describe their individual version changes.
+- [verified] A fluid-only `clip()` from `test/record/fixture.ts` passes `validated` as version 1. Changing only its version to 2, 3 or 4 triggers a mode mismatch. `Recorder.stop()` emits version 1 for a completed fluid-only tick.
 - [verified] The 12 import-lock regression covers motion and diagnostic downloads during pending reads. The 07 current-state section still anticipates schema decisions that have shipped.
 - [unverified] Safe practical import ceilings and worst-case capture headroom await calibration.
 
