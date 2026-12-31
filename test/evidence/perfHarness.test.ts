@@ -159,6 +159,9 @@ test("unidentifiedRun requires device details, seed or verified fixed digest", (
     digest: "c".repeat(64),
   };
   expect(identified(machine, fixed, fixed.digest)).toBe(true);
+  expect(identified({ ...machine, gpu: "masked" }, fixed, fixed.digest)).toBe(
+    false,
+  );
   expect(
     identified(machine, { ...fixed, reference: undefined }, fixed.digest),
   ).toBe(false);

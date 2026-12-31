@@ -59,6 +59,21 @@ try {
   });
   page.on("pageerror", (error) => console.error(error));
   await page.goto("http://127.0.0.1:4187/fluid-sim-webcam/test/gpu/");
+  async function requireIdentity(machine, source, digest) {
+    const valid = await page.evaluate(
+      async ({ machine, source, digest }) => {
+        const { identified } = await import(
+          "../../src/evidence/perfHarness.ts"
+        );
+        return identified(machine, source, digest);
+      },
+      { machine, source, digest },
+    );
+    if (!valid)
+      throw new Error(
+        `Incomplete evidence environment for ${source.reference}`,
+      );
+  }
   switch (process.argv[2]) {
     case "sweep": {
       const { csv, table, ...raw } = await page.evaluate(
@@ -105,16 +120,9 @@ try {
         },
         runs,
       };
-      const valid = await page.evaluate(async ({ machine, source, runs }) => {
-        const { identified } = await import(
-          "../../src/evidence/perfHarness.ts"
-        );
-        return (
-          identified(machine, source, source.digest) &&
-          runs.every((run) => run.renderer === machine.gpu)
-        );
-      }, tracking);
-      if (!valid) throw new Error("Incomplete tracking environment");
+      if (!runs.every((run) => run.renderer === tracking.machine.gpu))
+        throw new Error("Inconsistent tracking renderers");
+      await requireIdentity(tracking.machine, tracking.source, digest);
       await json("tracking.json", tracking);
       break;
     }
@@ -140,6 +148,23 @@ try {
         "df9eecb441062afa8dfcec86211eee75e4b81c82b6dc8b2304f8c1a0fcfeec6e"
       )
         throw new Error("Motion fixture mismatch");
+      const gpu = await page.evaluate(() => {
+        const gl = document.createElement("canvas").getContext("webgl2");
+        const debug = gl?.getExtension("WEBGL_debug_renderer_info");
+        return debug
+          ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)
+          : "masked";
+      });
+      const identity = {
+        machine: { ...machine, gpu },
+        source: {
+          kind: "fixed",
+          version: 1,
+          reference: "motion.json",
+          digest,
+        },
+      };
+      await requireIdentity(identity.machine, identity.source, digest);
       const cdp = await browser.newBrowserCDPSession();
       const { processInfo } = await cdp.send("SystemInfo.getProcessInfo");
       const pids = processInfo.map((p) => p.id).join(",");
@@ -172,13 +197,6 @@ try {
           throw new Error("Incomplete Chrome memory measurement", {
             cause: samplingError,
           });
-        const gpu = await page.evaluate(() => {
-          const gl = document.createElement("canvas").getContext("webgl2");
-          const debug = gl?.getExtension("WEBGL_debug_renderer_info");
-          return debug
-            ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)
-            : "masked";
-        });
         for (const [name, data] of [
           ["fields.png", sheet],
           ["replay.webm", url],
@@ -188,13 +206,7 @@ try {
           await save(name, bytes);
         }
         await json("art.json", {
-          machine: { ...machine, gpu },
-          source: {
-            kind: "fixed",
-            version: 1,
-            reference: "motion.json",
-            digest,
-          },
+          ...identity,
           peakKiB,
           ...report,
         });

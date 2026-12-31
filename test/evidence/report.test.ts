@@ -62,6 +62,7 @@ test("evidenceLinks resolve and published measurements agree with the artifacts"
     );
   }
   expect(sweep.displayStats).toEqual(stats(sweep.display.times));
+  expect(report).toContain(`**${triplet(sweep.displayStats, 2)} ms**`);
   expect(csv(rows, sweep.machine)).toEqual(read("sweep.csv").toString());
   for (const {
     n,
@@ -70,4 +71,33 @@ test("evidenceLinks resolve and published measurements agree with the artifacts"
     expect(report).toContain(
       `| ${n}² | ${cpu.median.toFixed(1)} | ${cpu.fps.toFixed(2)} | ${gpu.median.toFixed(1)} | ${gpu.fps.toFixed(2)} | ${speedup.toFixed(2)}× |`,
     );
+});
+
+function triplet(
+  values: { median: number; p95: number; p99: number },
+  digits = 1,
+) {
+  return [values.median, values.p95, values.p99]
+    .map((value) => value.toFixed(digits))
+    .join(" / ");
+}
+
+test("tracking tables match the recorded cadence and delays for every path", () => {
+  const report = read("README.md").toString();
+  const { runs } = JSON.parse(read("tracking.json").toString());
+  expect(runs).toHaveLength(3);
+  for (const [mode, label] of Object.entries({
+    off: "Off",
+    worker: "Worker",
+    main: "Main thread",
+  })) {
+    const run = runs.find((row: { mode: string }) => row.mode === mode);
+    expect(report).toContain(
+      `| ${label} | ${triplet(run.intervalMs)} | ${run.renderHz.toFixed(2)} | ${run.tickHz.toFixed(2)} | ${run.dropped} |`,
+    );
+    if (mode !== "off")
+      expect(report).toContain(
+        `| ${label} | ${triplet(run.inferenceMs)} | ${triplet(run.resultMs)} | ${triplet(run.submitMs)} |`,
+      );
+  }
 });
