@@ -93,7 +93,7 @@ try {
         runs.push(result);
         console.log(mode, result.intervalMs, result.tickHz);
       }
-      await json("tracking.json", {
+      const tracking = {
         machine: { ...machine, gpu: runs[0].renderer },
         source: {
           kind: "fixed",
@@ -102,14 +102,32 @@ try {
           digest,
         },
         runs,
-      });
+      };
+      const valid = await page.evaluate(async ({ machine, source, runs }) => {
+        const { identified } = await import(
+          "../../src/evidence/perfHarness.ts"
+        );
+        return (
+          identified(machine, source, source.digest) &&
+          runs.every((run) => run.renderer === machine.gpu)
+        );
+      }, tracking);
+      if (!valid) throw new Error("Incomplete tracking environment");
+      await json("tracking.json", tracking);
       break;
     }
     case "fixture": {
       const text = await page.evaluate(async () =>
         (await import("./evidenceArt.ts")).design(),
       );
-      await json("motion.json", JSON.parse(text));
+      await save(
+        "motion.json",
+        execFileSync(
+          "node_modules/.bin/biome",
+          ["format", "--stdin-file-path=motion.json"],
+          { input: JSON.stringify(JSON.parse(text), null, 2) },
+        ),
+      );
       break;
     }
     case "art": {

@@ -2,6 +2,8 @@
 
 [Open Ink studio](https://samuelivx.github.io/fluid-sim-webcam/gpu.html) to paint with your index finger, a mouse, touch or a pen. Choose **Enable camera** and hold your hand in view to start drawing. Drag on the tank to take over, then choose **Use hand** to switch back. Speed controls brightness by default. Pick a fixed color, change the brush radius or adjust how much dye remains after each tick.
 
+[Explore the benchmark report](docs/evidence/README.md) for CPU and GPU timings, four views of a single fluid tick and a [2048² replay](docs/evidence/replay.webm).
+
 Choose **Gray–Scott** under **Mode** to grow patterns from a central patch. Draw to seed new regions, then lift your finger and watch them spread. **Coral** and **Cells** change Feed and Kill while preserving your diffusion rates and brush radius. Switching modes clears the grid.
 
 Choose **Physarum** to steer a million agents through their own trails. Hold your finger in view or drag to attract the swarm. Release the pointer or move your hand out of view to let the trails guide it. The **Agents** slider shows the exact population and lets you reduce the workload or increase it to two million. Sensor reach and step size use grid cells. If your GPU fails the floating-point blending check, the studio disables Physarum and explains why.

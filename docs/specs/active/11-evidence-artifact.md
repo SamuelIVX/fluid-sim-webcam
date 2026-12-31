@@ -84,8 +84,8 @@ For 05 use the README laptop and compare both inference paths. Report software c
 
 ## Current State
 
-- [verified] The [project plan](../../../README.md) assigns this phase to spec 11. This revision contains specifications only.
-- [unverified] All timings require actual local hardware runs outside CI.
+- [verified] The [M4 report](../../evidence/README.md) covers projection, all five grids, four additional workloads, completed display timing, two tracking paths and a decoded 180-frame 2048² replay. GPU throughput first exceeded CPU throughput at 256² among the tested sizes.
+- [unverified] Physical swipe latency, a consented recording and desktop performance remain open. Tracking measurements use the pinned two-hand image.
 
 ## Tests
 
