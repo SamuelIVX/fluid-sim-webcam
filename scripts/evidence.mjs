@@ -9,7 +9,7 @@ import { createServer } from "vite";
 const directory = process.env.EVIDENCE_DIR || "reports/evidence";
 await mkdir(directory, { recursive: true });
 const save = (name, data) => writeFile(`${directory}/${name}`, data);
-const json = (name, value) => save(name, JSON.stringify(value, null, 2) + "\n");
+const json = (name, value) => save(name, `${JSON.stringify(value, null, 2)}\n`);
 const sha = (data) => createHash("sha256").update(data).digest("hex");
 const revision = execFileSync("git", ["rev-parse", "HEAD"], {
   encoding: "utf8",
@@ -49,9 +49,12 @@ try {
             encoding: "utf8",
           }).trim()
         : ""),
-    browser: "Chrome " + browser.version(),
+    browser: `Chrome ${browser.version()}`,
   };
   const page = await browser.newPage();
+  page.on("console", (event) => {
+    if (event.type() === "info") console.log(event.text());
+  });
   page.on("pageerror", (error) => console.error(error));
   await page.goto("http://127.0.0.1:4187/fluid-sim-webcam/test/gpu/");
   switch (process.argv[2]) {
@@ -79,7 +82,7 @@ try {
         const result = await page.evaluate(
           async ({ source, mode }) =>
             (await import("./trackingBenchmark.ts")).compare(source, mode),
-          { source: "data:image/jpeg;base64," + data.toString("base64"), mode },
+          { source: `data:image/jpeg;base64,${data.toString("base64")}`, mode },
         );
         if (
           result.frames !== 300 ||

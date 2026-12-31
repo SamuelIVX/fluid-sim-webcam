@@ -16,6 +16,13 @@ import {
 import { GpuFluidSolver } from "../../src/gpu/GpuFluidSolver";
 
 const canvas = () => document.createElement("canvas");
+const channel = new MessageChannel();
+function yieldTask() {
+  return new Promise<void>((resolve) => {
+    channel.port1.onmessage = () => resolve();
+    channel.port2.postMessage(null);
+  });
+}
 async function complete(gl: WebGL2RenderingContext) {
   const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
   if (!fence) throw new Error("Missing GPU fence");
@@ -24,13 +31,12 @@ async function complete(gl: WebGL2RenderingContext) {
     const deadline = performance.now() + 10000;
     while (performance.now() < deadline) {
       // WebGL cannot observe a new fence until a subsequent browser task.
-      await (
-        globalThis as unknown as { scheduler: { yield(): Promise<void> } }
-      ).scheduler.yield();
+      await yieldTask();
       const state = gl.clientWaitSync(fence, 0, 0);
       if (state === gl.ALREADY_SIGNALED || state === gl.CONDITION_SATISFIED)
         return;
-      if (state === gl.WAIT_FAILED) break;
+      if (state === gl.WAIT_FAILED)
+        throw new Error(`Fence wait failed ${gl.getError()}`);
     }
     throw new Error("GPU completion unavailable");
   } finally {
@@ -45,6 +51,7 @@ function gpu(n: number, display = false) {
   });
 }
 function runner(backend: Backend, n: number): Runner {
+  console.info("Starting", backend, n);
   if (backend === "cpu") {
     const g = makeGrid(n);
     return {
