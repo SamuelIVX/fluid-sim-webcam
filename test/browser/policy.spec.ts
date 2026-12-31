@@ -4,14 +4,16 @@ import { watchPolicy } from "./policy";
 
 for (const route of ["./", "./gpu.html"]) {
   test(`policyBlocksProbe ${route}`, async ({ page }) => {
-    const probe = "http://localhost:4173/probe.js";
+    const response = await page.goto(route);
+    const target = new URL("/probe.js", page.url());
+    target.port = target.port === "4174" ? "4175" : "4174";
+    const probe = target.href;
     await page.route(probe, (r) =>
       r.fulfill({
         contentType: "text/javascript",
         body: "window.executed=true",
       }),
     );
-    const response = await page.goto(route);
     const html = await response?.text();
     expect(html).toMatch(
       /<head>\s*<meta charset="utf-8">\s*<meta http-equiv="Content-Security-Policy"/i,
