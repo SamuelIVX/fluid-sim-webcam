@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-31",
+  "host": "frames.jsonl first record, machine",
+  "chrome": {
+    "revision": "b48c3cb51d4a3d51e1da4f9774b7fcc848b87b9f",
+    "hiddenReturn": {
+      "verified": false,
+      "before": 48,
+      "returned": 84,
+      "visibility": [],
+      "elapsedMs": 4703,
+      "count": 141,
+      "stale": 0,
+      "errors": [],
+      "losses": [],
+      "released": true
+    },
+    "plant": {
+      "canvas": 512,
+      "segments": [6, 195840],
+      "brightPixels": [471, 18320],
+      "borderPixels": [0, 0],
+      "elapsedMs": [2, 17.900000005960464],
+      "lifecyclePassed": true
+    }
+  },
+  "safari": {
+    "version": "27.3.1",
+    "session": false,
+    "reason": "Allow Remote Automation disabled"
+  },
+  "firefox": {
+    "revision": "868d8414d16e8287423a04f1e85cf39ddaea86b9",
+    "version": "162.0.1 Playwright 1589",
+    "session": false,
+    "reason": "Could not find profile folder. Headed retry also exited before session."
+  }
+}

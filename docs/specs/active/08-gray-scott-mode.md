@@ -71,6 +71,7 @@ Read gridPos from ordered controls and ignore landmarks. Ticks without new activ
 
 ## Current State
 
+- [verified] The M4 guard caught tick 3 before presentation across both grids and input states. Retain per-tick inspection. See the [hardware study](../../evidence/hardware/README.md).
 - [verified] Coral (0.037, 0.060) and Cells (0.030, 0.062) stayed within bounds over 10,000 substeps on a 64² grid. The lowest V bin [0, 1/32) contained 584 and 1,716 cells on SwiftShader and 568 and 1,720 on Apple M4.
 - [verified] A synthetic hand recording switched from Fluid to Gray–Scott and back. All four replay frames matched live output on SwiftShader. Both runs released all tracked GPU resources.
 - Fluid-only files use schema 1. Gray–Scott requires at least schema 2. Mixed clips use the highest required version. Each tick reads back one flag per 8×8 tile synchronously so an unstable update can stop before display.

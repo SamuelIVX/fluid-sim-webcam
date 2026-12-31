@@ -74,6 +74,7 @@ Recordings containing this mode use schema 4. Earlier versions keep their existi
 
 ## Current State
 
+- [verified] M4 Chrome rendered both plant probes with zero lit border pixels. See the [hardware study](../../evidence/hardware/README.md).
 - [verified] The default depths 2–6 produce 18–6,048 segments. Depth 8 fits at 403,751 symbols and 97,920 segments. Depth 9 would require 1,615,783 symbols and 392,448 segments, so the preflight selects depth 8.
 - [verified] SwiftShader and Apple M4 Metal submitted 6 and 195,840 vertices in the small and capped fixtures. Neither 512² image touched the five-pixel border. A mixed recording with separate thumb movement and slider edits matched all five frames on replay and released all tracked GPU resources.
 - [verified] The studio accepted pointer input at 320 and 1,190 CSS pixels wide. Unit tests covered position, heading, the exact budgets, hand loss, pointer takeover and 4× grid replay.

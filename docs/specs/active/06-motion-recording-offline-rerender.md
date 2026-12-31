@@ -136,6 +136,7 @@ Diagnostics include saved controls, optional landmarks, seeds, settings, version
 
 ## Current State
 
+- [verified] Flushing every three frames reduced M4 render time by 31.7–33.6% in a separate experimental writer. Production still flushes each frame. See the [hardware study](../../evidence/hardware/README.md).
 - [verified] Ink studio records accepted controls and settings locally. Browser tests cover diagnostic downloads, cancellation, context loss and matching per-tick field hashes across two replays.
 - [verified] On the [M4 laptop](../../../README.md), Chrome encoded and decoded 120 ordered VP9 frames at 2048² over two seconds of playback in 4.79 seconds. The PNG fixture decoded three 64² frames over 50 ms of playback.
 - [verified] The large fixture estimates 235.5 MiB for simulation and canvas buffers including a reserved 256² live grid and 768² canvas. Peak summed RSS for Chrome processes under the hardware test runner was 977.5 MiB sampled every 200 ms. This includes the browser, decoder and shared pages, which can be counted more than once. The 512 MiB allocation check covers estimated buffers only.

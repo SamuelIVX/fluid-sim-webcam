@@ -75,6 +75,7 @@ Movement and deposit share a point draw. Transform feedback captures the moved p
 
 ## Current State
 
+- [verified] One million agents measured 8.6 ms median on the M4. Radeon R7 remains open. See the [hardware study](../../evidence/hardware/README.md).
 - [verified] SwiftShader and Apple M4 Metal passed steering and wrap checks on a 16² grid, the impulse mass test, and exact coincident deposits at 2, 2,049 and 2,000,000 agents.
 - [verified] A Fluid → Physarum → Fluid recording with synthetic hand input and parameter edits matched pixel-for-pixel on replay. No tracked targets, programs, buffers, vertex arrays or transform feedback objects remained.
 - [verified] On the README laptop, two runs of one million agents at 512² produced medians of 4.7 and 3.5 ms and p95 values of 8.0 and 4.9 ms. Each run included 30 warmup frames and 300 measured updates with display and synchronous pixel readback.

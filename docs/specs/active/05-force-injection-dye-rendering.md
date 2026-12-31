@@ -82,6 +82,7 @@ Place m centers at fractions j/m for j=1…m, each with 1/m of the capped impuls
 
 ## Current State
 
+- [verified] The M4 fixed-image worker path measured 33.9 ms median to submission. Physical latency remains open. See the [hardware study](../../evidence/hardware/README.md).
 - [verified] The [WebGL2 page](../../../gpu.html) accepts pointer and camera input. It uses 256² cells on hardware and 128² on SwiftShader and llvmpipe to avoid dropping input during repeated frame overruns. Dragging takes over from the camera. The default radius is 0.005 grid widths, gain is 0.65, maximum impulse is 1.2 grid widths/s and the color ramp saturates at 2 grid widths/s. The solver addresses the first cell center as zero, so the controller subtracts half a cell from each grid coordinate.
 - [verified] The shader computes squared displacement in radius units. Normalizing position and radius by the same grid width cancels. At a radius of one cell the adjacent pixel measures exp(−1) within half-float tolerance. The shader preserves all three bilinearly interpolated channels.
 - [verified] The [combined benchmark](../../../CONTRIBUTING.md#tracking-checks) used the README laptop, headless Chrome 159 and ANGLE Metal on Apple M4. A translated two-hand image drove the live solver at 512², two 30-sweep projections per tick and 1920×1080 output. Each row measures 300 animation intervals after 60 warmups. Tracking was limited to 30 captures per second. Times below are median / p95 / p99 in milliseconds.

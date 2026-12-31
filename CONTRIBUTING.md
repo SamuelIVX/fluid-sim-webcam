@@ -99,3 +99,28 @@ GitHub [allows PR-triggered code scanning uploads](https://docs.github.com/en/en
 `npm ci` verifies the package archive. Independently verify the release tarball against the registry metadata and the lockfile's SHA-512 integrity in a clean directory. Extract the two `wasm/vision_wasm_module_internal.*` files there. Fetch the versioned model separately and compare its digest to the reviewed model pin. Compute SHA-256 on those inputs, never on staged outputs. Review all three ordered entries in `scripts/tracking-assets.json`, their source and version constraints in the script, the corruption fixtures and `public/THIRD-PARTY.txt` together.
 
 Run `npm run build` twice, first from a clean checkout and then with the cache. Compare the three published hashes to the manifest. Compare the notice index, project license, package license files and MediaPipe NOTICE in the artifact against their sources. Keep the MPL source link aligned with the shipped version.
+
+## Hardware studies
+
+Run from a clean checkout with dependencies installed, a hardware-backed Chrome session and the verified MediaPipe image described above. Run each command separately from other benchmarks. Keep new output outside the checkout.
+
+```sh
+d=$(mktemp -d)
+EVIDENCE_DIR="$d" node scripts/evidence.mjs hardware
+HAND_FIXTURE=/path/to/right_hands.jpg EVIDENCE_DIR="$d" node scripts/evidence.mjs tracking
+for pair in 1 2 3; do
+  variants=(baseline quality batch)
+  if [ "$pair" = 2 ]; then variants=(batch quality baseline); fi
+  for variant in "${variants[@]}"; do
+    EVIDENCE_DIR="$d/matched$pair" node scripts/evidence.mjs vp9 "$variant" || exit 1
+  done
+done
+GPU_HARDWARE=1 npm run test:gpu -- lsystem.spec.ts
+RECOVERY_STUDY=1 GPU_HARDWARE=1 npm run test:gpu -- --headed -g workerRecoveryStudy
+```
+
+For Firefox, run `npx playwright install firefox`, `npm run build` and `PLATFORM_STUDY=firefox npm run test:browser -- platform.spec.ts`. Check Safari automation availability with `safaridriver --version`. Record skipped sessions and absent visibility events as unverified.
+
+Follow the [hardware protocol](docs/evidence/hardware/README.md). Preserve machine and revision information. Review samples before publication. The retained JSONL files separate the hardware header from each chemistry group, tracking metadata from individual paths and each VP9 run from its peers. Recalculate the committed tables and verify the comparison digest with `npm test -- --maxWorkers=2 test/evidence`.
+
+For physical response, run `node scripts/physical-response.mjs < annotations.json`. Supply a JSON object with `source` set to `external-video`, `input` set to `hand` or `mouse`, numeric `fps` of at least 120 and exactly 20 `trials` pairs of frame numbers. Use null for a missing response. The calculator multiplies each observed frame difference by 1000/fps, reports nearest ranks over successes and lists one-based missed trials separately. Keep footage private.
