@@ -2,6 +2,7 @@
 import type { GridConfig } from "../gpu/steps";
 import type { ControlSample } from "../tracking/InputPipeline";
 import {
+  includesMode,
   type ModeParameters,
   type MotionRecording,
   preflight,
@@ -62,7 +63,7 @@ export function plan(
   const storage = (n: number, agents = false) =>
     agents ? Math.max(40 * n * n, 12 * n * n + 48000000) : 40 * n * n;
   const bytes =
-    storage(grid.simN, r.schemaVersion === 3) +
+    storage(grid.simN, includesMode(r, "physarum")) +
     storage(live.simN, live.physarum) +
     16 * (pixels + live.canvasW * live.canvasH);
   if (bytes > byteLimit)

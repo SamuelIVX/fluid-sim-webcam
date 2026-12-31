@@ -10,9 +10,12 @@ Generate a branching plant from a deterministic grammar. Map finger spread to an
 - Modifies (creates):
   - `src/sim/modes/LSystemSimulation.ts` — `Simulation` implementation
   - `src/lsystem/grammar.ts` — rule expansion (`axiom` + productions → command string)
+  - `src/lsystem/pose.ts` — shared slider bounds, validation and gesture mapping
   - `src/lsystem/turtle.ts` — turtle interpreter → line segments (vertex buffer)
   - `src/gpu/shaders/lines.vert`/`.glsl` — thin-line render
   - `test/lsystem/grammar.test.ts`, `test/lsystem/turtle.test.ts`, `test/sim/modes/lsystem.test.ts`
+  - `gpu.html`, `src/gpuDemo.ts`, `src/app/FluidApp.ts` and `src/record/` — live controls, versioned settings and mixed replay
+  - Browser and GPU fixtures for imports, geometry, replay and disposal
   - appends `"lsystem"` registration in `src/sim/registry.ts`
 - Off-limits:
   - `src/sim/Simulation.ts`, `ModeHost.ts`, `registry.ts` core — owned by `07`; append-only.
@@ -67,10 +70,14 @@ Use the 2D distance between landmarks 4 and 8 divided by N. Normalize and clamp 
 
 Initialize angle to the configured minimum. Read spread only from a complete pose and retain the angle through inactive ticks. A pointer never synthesizes finger spread.
 
+Recordings containing this mode use schema 4. Earlier versions keep their existing mode sets. Replay scales landmark coordinates and grid positions together. A pose and a release in the same tick still update the plant before it holds its shape.
+
 ## Current State
 
-- [verified] The [project plan](../../../README.md) assigns this phase to spec 10. This revision contains specifications only.
-- [unverified] Measure the geometry budget and line quality on reference devices.
+- [verified] The default depths 2–6 produce 18–6,048 segments. Depth 8 fits at 403,751 symbols and 97,920 segments. Depth 9 would require 1,615,783 symbols and 392,448 segments, so the preflight selects depth 8.
+- [verified] SwiftShader and Apple M4 Metal submitted 6 and 195,840 vertices in the small and capped fixtures. Neither 512² image touched the five-pixel border. A mixed recording with separate thumb movement and slider edits matched all five frames on replay and released all tracked GPU resources.
+- [verified] The studio accepted pointer input at 320 and 1,190 CSS pixels wide. Unit tests covered position, heading, the exact budgets, hand loss, pointer takeover and 4× grid replay.
+- [unverified] Physical webcam gestures and line quality on the reference Radeon desktop.
 
 ## Tests
 

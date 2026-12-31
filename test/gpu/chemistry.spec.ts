@@ -71,7 +71,7 @@ test("chemicalLifecycle replays a hand-seeded mixed clip and releases every reso
 }) => {
   await page.goto("./");
   const result = await page.evaluate(async () =>
-    (await import("./chemistry.ts" as string)).chemicalLifecycle(),
+    (await import("./chemistry.ts" as string)).modeLifecycle("grayscott"),
   );
   expect(result).toEqual({
     version: 2,

@@ -42,9 +42,11 @@ const registry = createRegistry();
 for (const id of registry.ids)
   simulation.add(
     new Option(
-      id === "grayscott"
-        ? "Gray–Scott"
-        : id.charAt(0).toUpperCase() + id.slice(1),
+      id === "lsystem"
+        ? "L-system"
+        : id === "grayscott"
+          ? "Gray–Scott"
+          : id.charAt(0).toUpperCase() + id.slice(1),
       id,
     ),
   );
@@ -88,13 +90,16 @@ function sliders() {
   const chemical = app.host.id === "grayscott";
   element("patterns").hidden = !chemical;
   const agents = app.host.id === "physarum";
-  element("ink").hidden = chemical || agents;
-  element("guide").textContent = agents
-    ? "Drag or hold your fingertip near the trails to steer the swarm. Release to let it roam."
-    : chemical
-      ? "Drag or move your finger to seed a pattern. Adjust Feed and Kill to change how it grows."
-      : "Drag to paint with a mouse, pen or touch. Faster strokes make brighter ink.";
-  clear.textContent = chemical || agents ? "Reset" : "Clear";
+  const plant = app.host.id === "lsystem";
+  element("ink").hidden = app.host.id !== "fluid";
+  element("guide").textContent = plant
+    ? "Move up to grow more branches. Spread your thumb and index finger to widen them. Drag to change depth at the last angle."
+    : agents
+      ? "Drag or hold your fingertip near the trails to steer the swarm. Release to let it roam."
+      : chemical
+        ? "Drag or move your finger to seed a pattern. Adjust Feed and Kill to change how it grows."
+        : "Drag to paint with a mouse, pen or touch. Faster strokes make brighter ink.";
+  clear.textContent = app.host.id !== "fluid" ? "Reset" : "Clear";
   syncPreset();
   const panel = element("parameters");
   panel.replaceChildren();
@@ -124,10 +129,20 @@ function sliders() {
       field.setAttribute("aria-valuetext", value.textContent);
     }
     field.oninput = () => {
-      app.parameter(key, field.valueAsNumber / scale);
+      try {
+        app.parameter(key, field.valueAsNumber / scale);
+      } catch (error) {
+        if (!plant || !(error instanceof RangeError)) throw error;
+        field.value = String(Number(Reflect.get(app.settings, key)) * scale);
+        element("warning").textContent = "Keep each minimum below its maximum.";
+        return;
+      }
       showValue();
       syncPreset();
-      element("warning").textContent = "";
+      element("warning").textContent =
+        plant && "maxDepth" in app.settings && app.settings.maxDepth === 9
+          ? "Depth 9 exceeds the plant budget. Growth stops at 8."
+          : "";
     };
     showValue();
     panel.append(label, field, value);
