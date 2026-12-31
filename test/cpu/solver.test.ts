@@ -1,5 +1,6 @@
 // biome-ignore-all lint/style/noNonNullAssertion: stencil indices are bounded by the grid and its ghost cells.
 // Small independent stencil fixtures plus the shared 128² residual.
+
 import { expect, test } from "vitest";
 import { LiveClock } from "../../src/common/LiveClock";
 import { parity } from "../../src/common/params";
@@ -16,6 +17,7 @@ import {
   step,
   velStep,
 } from "../../src/cpu/solver";
+import { cpuCorner, samples } from "../cpu/corners";
 
 test("independentGridLayouts", () => {
   const a = makeGrid(64),
@@ -330,4 +332,18 @@ test("reject overflowing diffusion before consuming any input", () => {
   }
   // The same rate still gives a finite denominator on a smaller grid.
   step(makeGrid(4), { ...parity, visc: 6e307, diff: 6e307 });
+});
+
+test("diagonalCornerParity on CPU", () => {
+  expect(samples).toHaveLength(12);
+  for (const s of samples) {
+    const cpu = cpuCorner(s);
+    for (const field of ["u", "v", "scalar"] as const) {
+      const label = `CPU f32 (${s.x},${s.y}) ${s.wall} ${field}`;
+      expect(
+        Math.abs(cpu[field] - s.expected[field]),
+        label,
+      ).toBeLessThanOrEqual(0.001);
+    }
+  }
 });

@@ -1,5 +1,7 @@
 // Browser-only checks require real render targets and readbacks.
+
 import { expect, test } from "@playwright/test";
+import { cpuCorner, samples } from "../cpu/corners";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("./");
@@ -155,4 +157,38 @@ test("switchResources keeps one set of live WebGL targets through switches and r
   expect(snapshots).toHaveLength(5);
   for (const counts of snapshots) expect(counts).toEqual([7, 7, 7]);
   expect(remaining).toEqual([0, 0, 0]);
+});
+
+test("diagonalCornerParity verifies both precisions against the oracle and CPU", async ({
+  page,
+}) => {
+  const results = await page.evaluate(async () =>
+    (
+      (await import("./operators.ts" as string)) as typeof import("./operators")
+    ).cornerProbe(),
+  );
+  expect(results.map((r) => r.precision)).toEqual(["f16", "f32"]);
+  for (const { precision, rows } of results) {
+    expect(rows).toHaveLength(12);
+    for (const [index, s] of samples.entries()) {
+      const cpu = cpuCorner(s);
+      const gpu = rows[index];
+      if (!gpu) throw new Error("Missing sample");
+      for (const field of ["u", "v", "scalar"] as const) {
+        const label = `${precision} (${s.x},${s.y}) ${s.wall} ${field} sample ${index}`;
+        expect(
+          Math.abs(cpu[field] - s.expected[field]),
+          `CPU f32 ${label}`,
+        ).toBeLessThanOrEqual(0.001);
+        expect(
+          Math.abs(gpu[field] - s.expected[field]),
+          `GPU ${label}`,
+        ).toBeLessThanOrEqual(0.001);
+        expect(
+          Math.abs(cpu[field] - gpu[field]),
+          `CPU/GPU ${label}`,
+        ).toBeLessThanOrEqual(0.001);
+      }
+    }
+  }
 });

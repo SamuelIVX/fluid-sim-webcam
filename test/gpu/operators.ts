@@ -7,9 +7,13 @@ import { parity } from "../../src/common/params";
 import { makeGrid } from "../../src/cpu/FluidGridCPU";
 import { diffuse, divergence } from "../../src/cpu/solver";
 import { GpuFluidSolver } from "../../src/gpu/GpuFluidSolver";
-import { read } from "../../src/gpu/gl";
+import { Resources, read } from "../../src/gpu/gl";
+import { program } from "../../src/gpu/programs";
+import advection from "../../src/gpu/shaders/advect.glsl?raw";
 import { createRegistry } from "../../src/sim/registry";
+import { samples, size } from "../cpu/corners";
 import { fluidHost } from "../sim/fluidHost";
+import { upload } from "./fixtures";
 
 const config = { simN: 128, canvasW: 128, canvasH: 128 };
 const impulse = {
@@ -354,4 +358,41 @@ export function schedules() {
       field.some((x, j) => j % 4 < (i === 0 ? 3 : 2) && x !== 0) &&
       field.every((x, j) => Number.isFinite(x) && x === b[i]?.[j]),
   );
+}
+
+export function cornerProbe() {
+  const gl = document.createElement("canvas").getContext("webgl2")!;
+  const resources = new Resources(gl);
+  try {
+    const draw = program(resources, "advect", advection);
+    return [gl.RGBA16F, gl.RGBA32F].map((format) => {
+      const target = resources.pair(size, format),
+        flow = resources.target(size, format);
+      const rows = samples.map(({ x, y, dx, dy }) => {
+        const k = 4 * (y * size + x);
+        const data = new Float32Array(4 * size * size);
+        data.set([dx, dy], k);
+        upload(gl, flow, gl.RGBA, data);
+        data.set([4, -2, 8], k);
+        upload(gl, target.read, gl.RGBA, data);
+        function sample(vectorField: boolean) {
+          draw(target.write, target.read, flow, {
+            dt: 1 / 60,
+            decay: 1,
+            vectorField,
+          });
+          return read(gl, target.write);
+        }
+        const velocity = sample(true);
+        return {
+          u: velocity[k]!,
+          v: velocity[k + 1]!,
+          scalar: sample(false)[k + 2]!,
+        };
+      });
+      return { precision: format === gl.RGBA16F ? "f16" : "f32", rows };
+    });
+  } finally {
+    resources.dispose();
+  }
 }

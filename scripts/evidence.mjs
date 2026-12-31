@@ -8,8 +8,11 @@ import { createServer } from "vite";
 
 const directory = process.env.EVIDENCE_DIR || "reports/evidence";
 await mkdir(directory, { recursive: true });
+/** @param {string} name @param {string | Uint8Array} data */
 const save = (name, data) => writeFile(`${directory}/${name}`, data);
+/** @param {string} name @param {unknown} value */
 const json = (name, value) => save(name, `${JSON.stringify(value, null, 2)}\n`);
+/** @param {string | Uint8Array} data */
 const sha = (data) => createHash("sha256").update(data).digest("hex");
 if (execFileSync("git", ["status", "--porcelain"], { encoding: "utf8" }).trim())
   throw new Error("Incomplete revision. Run from a clean checkout.");
@@ -35,7 +38,7 @@ try {
   });
   const machine = {
     revision,
-    cpu: cpus()[0].model,
+    cpu: cpus()[0]?.model ?? "",
     gpu: "",
     memory: `${totalmem() / 2 ** 30} GiB`,
     os: mac
@@ -59,11 +62,14 @@ try {
   });
   page.on("pageerror", (error) => console.error(error));
   await page.goto("http://127.0.0.1:4187/fluid-sim-webcam/test/gpu/");
+  /** @param {import('../src/evidence/perfHarness').Machine} machine
+   * @param {import('../src/evidence/perfHarness').Source} source
+   * @param {string} digest */
   async function requireIdentity(machine, source, digest) {
     const valid = await page.evaluate(
       async ({ machine, source, digest }) => {
         const { identified } = await import(
-          "../../src/evidence/perfHarness.ts"
+          "/fluid-sim-webcam/src/evidence/perfHarness.ts"
         );
         return identified(machine, source, digest);
       },
@@ -77,7 +83,10 @@ try {
   switch (process.argv[2]) {
     case "sweep": {
       const { csv, table, ...raw } = await page.evaluate(
-        async (machine) => (await import("./evidence.ts")).sweep(machine),
+        async (machine) =>
+          (await import("/fluid-sim-webcam/test/gpu/evidence.ts")).sweep(
+            machine,
+          ),
         machine,
       );
       await save("sweep.csv", csv);
@@ -87,6 +96,7 @@ try {
       break;
     }
     case "tracking": {
+      if (!process.env.HAND_FIXTURE) throw new Error("Set HAND_FIXTURE");
       const data = await readFile(process.env.HAND_FIXTURE);
       const digest = sha(data);
       if (
@@ -95,10 +105,12 @@ try {
       )
         throw new Error("Tracking fixture mismatch");
       const runs = [];
-      for (const mode of ["off", "worker", "main"]) {
+      for (const mode of /** @type {const} */ (["off", "worker", "main"])) {
         const result = await page.evaluate(
           async ({ source, mode }) =>
-            (await import("./trackingBenchmark.ts")).compare(source, mode),
+            (
+              await import("/fluid-sim-webcam/test/gpu/trackingBenchmark.ts")
+            ).compare(source, mode),
           { source: `data:image/jpeg;base64,${data.toString("base64")}`, mode },
         );
         if (
@@ -111,7 +123,7 @@ try {
         console.log(mode, result.intervalMs, result.tickHz);
       }
       const tracking = {
-        machine: { ...machine, gpu: runs[0].renderer },
+        machine: { ...machine, gpu: runs[0]?.renderer },
         source: {
           kind: "fixed",
           reference: "right_hands.jpg",
@@ -128,7 +140,7 @@ try {
     }
     case "fixture": {
       const text = await page.evaluate(async () =>
-        (await import("./evidenceArt.ts")).design(),
+        (await import("/fluid-sim-webcam/test/gpu/evidenceArt.ts")).design(),
       );
       await save(
         "motion.json",
@@ -151,8 +163,8 @@ try {
       const gpu = await page.evaluate(() => {
         const gl = document.createElement("canvas").getContext("webgl2");
         const debug = gl?.getExtension("WEBGL_debug_renderer_info");
-        return debug
-          ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)
+        return debug && gl
+          ? String(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
           : "masked";
       });
       const identity = {
@@ -169,6 +181,7 @@ try {
       const { processInfo } = await cdp.send("SystemInfo.getProcessInfo");
       const pids = processInfo.map((p) => p.id).join(",");
       let peakKiB = 0;
+      /** @type {unknown} */
       let samplingError;
       const timer = setInterval(() => {
         try {
@@ -189,7 +202,10 @@ try {
       }, 200);
       try {
         const { url, sheet, ...report } = await page.evaluate(
-          async (text) => (await import("./evidenceArt.ts")).art(text),
+          async (text) =>
+            (await import("/fluid-sim-webcam/test/gpu/evidenceArt.ts")).art(
+              text,
+            ),
           motion,
         );
         clearInterval(timer);
@@ -197,11 +213,11 @@ try {
           throw new Error("Incomplete Chrome memory measurement", {
             cause: samplingError,
           });
-        for (const [name, data] of [
+        for (const [name, data] of /** @type {const} */ ([
           ["fields.png", sheet],
           ["replay.webm", url],
-        ]) {
-          const bytes = Buffer.from(data.split(",")[1], "base64");
+        ])) {
+          const bytes = Buffer.from(data.split(",")[1] ?? "", "base64");
           if (!bytes.length) throw new Error("Incomplete export");
           await save(name, bytes);
         }
