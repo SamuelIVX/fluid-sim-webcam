@@ -84,10 +84,10 @@ Move the call to 05 SplatController.fromSample from FluidApp into FluidSimulatio
 
 ## Current State
 
-- [verified] The production registry contains fluid. Fixture tests cover switch order, seeds, pose continuity, initialization failure, disposal and graphics recovery.
+- [verified] The production registry registers fluid, grayscott, physarum and lsystem. See [08](08-gray-scott-mode.md), [09](09-physarum-mode.md) and [10](10-lsystem-mode.md) for the optional modes. Fixture tests cover switch order, seeds, pose continuity, initialization failure, disposal and graphics recovery.
 - [verified] Before and after the refactor, Chromium with ANGLE Vulkan SwiftShader and RG16F, RGBA16F, R16F and R32F targets matched the parent `9d9e2bfe061a874885cbadb45b55500d8cecd87a` at every sampled tick. Relative velocity error was 0.0038295782648437872.
 - [verified] After each of four fluid selections and an in-place resize, Chromium retained seven textures, seven framebuffers and seven programs. All three counts reached zero after stop. M4 Chrome also decoded the 120-frame 2048² export over two seconds.
-- [verified] Spec 06 schema version 1 still accepts its original parameter keys. The second test mode uses an existing key. New mode-specific recording keys will require a separate schema decision before those modes ship.
+- [verified] Fluid-only clips retain version 1. The [recording contract](06-motion-recording-offline-rerender.md#recording-format-and-compatibility) assigns versions 2–4 to the additional mode parameter sets and selects the highest required version across committed modes.
 
 <details>
 <summary>Parent field hashes in tick order</summary>
@@ -132,7 +132,7 @@ Mutants to kill — retain stale landmarks, skip disposal, apply a parameter one
 ## Constraints
 
 - Dependencies: [02-gpu-webgl2-port.md](02-gpu-webgl2-port.md), [04-input-smoothing-coordinate-transform.md](04-input-smoothing-coordinate-transform.md), [05-force-injection-dye-rendering.md](05-force-injection-dye-rendering.md), [06-motion-recording-offline-rerender.md](06-motion-recording-offline-rerender.md)
-- Backward compatibility: 08–10 append registrations only. Keep camera, tracking and serialization independent of concrete modes.
+- Backward compatibility: Keep camera and tracking independent of mode selection. Register each new mode with its versioned parameter validator in 06.
 - Oracle Contract: [Differential Oracle Contract](../../../README.md#differential-oracle-contract).
 
 ## Context

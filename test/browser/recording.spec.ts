@@ -441,3 +441,44 @@ test("saving motion or diagnostics keeps a pending import locked", async ({
   await expect(open).toBeEnabled();
   await expect(page.locator("#record")).toBeEnabled();
 });
+
+test("failedReplacement keeps the unsaved motion, warning and import controls", async ({
+  page,
+}) => {
+  const record = page.locator("#record"),
+    status = page.locator("#session-status");
+  await record.click();
+  await expect(page.locator("#tick")).toHaveText(/Tick [1-9]\d+/);
+  await record.click();
+  const ticks = Number.parseInt(await status.innerText(), 10);
+  expect(ticks).toBeGreaterThan(0);
+  // File selection normally supplies a native File. Force a large size without a huge transfer.
+  await page.locator("#motion-file").evaluate((element: HTMLInputElement) => {
+    const file = new File(["{}"], "large.json");
+    Object.defineProperty(file, "size", { value: 16 * 1024 * 1024 + 1 });
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    element.files = transfer.files;
+    element.dispatchEvent(new Event("change"));
+  });
+  await expect(status).toContainText("16 MiB");
+  await load(page, {
+    revision: "r",
+    device: {},
+    recording: { ...clip(), totalTicks: 36001 },
+  });
+  await expect(status).toContainText("36000 ticks");
+  await expect(page.locator("#load")).toBeEnabled();
+  await expect(record).toBeEnabled();
+  const [type] = await Promise.all([
+    page.waitForEvent("dialog").then(async (dialog) => {
+      await dialog.dismiss();
+      return dialog.type();
+    }),
+    page.getByRole("link", { name: "CPU" }).click({ noWaitAfter: true }),
+  ]);
+  expect(type).toBe("beforeunload");
+  expect(validated(await download(page, "#save")).totalTicks).toBe(ticks);
+  await load(page, clip(3));
+  await expect(status).toContainText("3 ticks");
+});

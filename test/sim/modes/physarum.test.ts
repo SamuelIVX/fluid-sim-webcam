@@ -383,8 +383,8 @@ test("agentSettings restores all edits and scales only cell units during replay"
     new AbortController().signal,
   );
   expect(step.mock.calls).toEqual([
-    [[], { ...params, distance: 18, stepSize: 2 }],
-    [[], { ...edits, distance: 128, stepSize: 16 }],
+    [[], { ...params, distance: 18, stepSize: 2 }, 1 / 60],
+    [[], { ...edits, distance: 128, stepSize: 16 }, 1 / 60],
   ]);
   app.host.step(0, [], step.mock.calls[1]?.[1]);
   app.stop(35);

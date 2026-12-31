@@ -64,9 +64,69 @@ Recording starts from a fresh initialized simulation. Replay uses recorded tick 
 
 ## Design
 
-MotionRecording JSON schemaVersion 1 contains integer tickRate=60, nominal capture fps, liveGridN, liveCanvas {w,h}, totalTicks, initial mode ID, complete initial parameters (including solver and splat settings), seed and ordered events. Record at tick boundaries. Each event has tick, sequence and session seconds. A control stores active, gridPos, gridVel, strokeStart and optional 21 landmarks. A setting change stores key and value. A mode change stores destination ID, seed and full parameters and resets simulation state. Apply changes before controls at that tick in sequence order within each group. Queue changes for the next open tick. Include trailing idle ticks. End recording before a live resize. Store no camera pixels.
+### Recording format and compatibility
 
-Recorder.start resets state, ingest records the accepted inputs and stop closes the last tick. OfflineRenderer.render receives a simulation factory, recording and OfflineOpts {gridScale, canvasScale, jacobiIters, tickRate, output}. Require recorded and requested tickRate to equal 60 before any GPU work. Nominal capture fps does not affect tick timing. Initially supply the fluid factory and use a second fixture factory for mode-switch tests. Spec 07 supplies registry lookup. Rebuild the mode on each switch. Replay ticks 0 through totalTicks−1. Use the effective N′/N for positions, grid velocities, pose x/y and all cell-valued controls. Preserve z, angles, normalized settings and time. Recompute radius once from radiusFrac·N′. Use recorded iterations unless overridden upward. Encode frames with presentation time k/tickRate or return an ordered PNG sequence with timing manifest. Before allocating simulation or export buffers, validate the full event stream. For fluid segments, apply the 05 count check at the requested resolution using the effective radius after each parameter change. Observe stroke and mode resets. Reject an excessive count with the offending event index before any GPU work.
+All fields below are required unless marked optional. Reject unknown fields. A motion file contains `schemaVersion`, `tickRate` (60), `captureFps` (positive nominal rate), `liveGridN`, `liveCanvas` with `w` and `h`, `totalTicks`, initial `mode`, `seed`, `params` and an `events` array. Each axis is an integer from 1 through 2048. Seeds, ticks and sequence numbers are nonnegative safe integers. Numbers must be finite. Capture rate and control coordinates have magnitude at most 1,000,000.
+
+A diagnostics envelope contains `revision` (string), `device` (object with optional string keys `browser` and `gpu`) and `recording` (the motion file). Device data describes the source only. Import never applies it to the current device.
+
+| Minimum version | Mode ID | Required parameters and inclusive bounds |
+| --- | --- | --- |
+| 1 | fluid | `solver` = jacobi, `visc` = `diff` = 0, integer `iters` 1–256, `decay` 0.98–1, `forceGain` and `maxDelta` in (0, 1000000], `radiusFrac` in (0, 1], `colorScheme` speed or fixed, `fixedColor` three channels 0–1 |
+| 2 | grayscott | `du` and `dv` 0–0.25, `feed` and `kill` 0–0.1, `radiusFrac` 0.002–0.08 |
+| 3 | physarum | integer `count` 1–2000000, `sensorAngle` and `turnAngle` 0–180, `distance` 0–64, `stepSize` 0–8, `deposit` 0–2, `diffuse` and `decay` 0–1 |
+| 4 | lsystem | `minAngle` and `maxAngle` 0–90, `minSpread` and `maxSpread` 0–1, integer `minDepth` 1–8 and `maxDepth` 1–9. Each minimum must be strictly below its maximum. |
+
+Use the **highest minimum version** among the initial mode and committed mode events. Reject both higher and lower declarations, including future versions. The [versionMatrix test](../../../test/record/serialize.test.ts) builds one valid single-mode clip per row from its defaults, then rejects each with any other declared version. Additional examples with valid mode defaults and ordered events follow.
+
+| Recorded modes | Valid version | Invalid variation |
+| --- | --- | --- |
+| Fluid only | 1 | `iters` = 0 |
+| Fluid → Gray–Scott | 2 | `feed` = 0.2 |
+| Physarum → fluid | 3 | `count` = 1.5 |
+| L-system → Physarum | 4 | Equal depth endpoints |
+
+Every event contains `kind`, `tick` in [0, totalTicks), strictly increasing `sequence` and `tSec` between 0 and (tick + 1) / tickRate. Ticks never decrease. A `mode` event carries a new mode, seed and complete parameters. A `setting` carries a key and value valid for the active mode. A `control` carries booleans `active` and `strokeStart`, `gridPos` and `gridVel` with x/y components, and optionally 21 x/y/z landmarks. An inactive control has zero velocity, no landmarks and no stroke start. Apply edits before controls at the same tick, preserving each group's order.
+
+For incompatible changes, assign a new version, document its keys and migration rules and add old-reader rejection and backward-reading fixtures. Keep earlier formats readable within the resource limits below.
+
+### Recording limits
+
+| Inclusive limit | Value | Enforcement |
+| --- | ---: | --- |
+| Selected or downloaded file | 16,777,216 UTF-8 bytes (16 MiB) | Before reading a File and before creating a download URL |
+| Compact motion payload | 16,773,120 UTF-8 bytes | Reserve 4 KiB for diagnostic wrapping and escaped metadata |
+| Committed events | 60,000 | Check array length before traversing events. Include pending events in capture decisions. |
+| Completed ticks | 36,000 | Ten minutes at 60 Hz, including idle ticks. At least one tick is required. |
+
+A file that fits on disk can expand when numbers are written back as JSON. Check the compact representation too. A failed import leaves the previous clip and unsaved warning intact. Legacy files beyond these limits require a shorter recording or an offline conversion. Do not truncate a file on import.
+
+Capture reserves the widest tick counter in the empty header and counts each serialized event plus its comma. If the next event exceeds a cap, discard the entire pending tick. At the duration cap keep the last completed tick. If no tick completed, retain the previous clip. Check the actual wrapped download even when device strings exceed the reserve. A failed download keeps the warning active.
+
+### Calibration (Spec 13)
+
+Baseline `6275c98` on the M4 laptop, Node 24.24.0. Each row used a fresh Node process with Vite SSR, an explicit GC and one timed local read, JSON parse and `validated` call on the nested motion. RSS is the process high-water mark in MiB including Node and Vite. These are single calibration samples, not browser memory guarantees.
+
+| Workload | Ticks | Events | Motion bytes | Diagnostics bytes | ms | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Published loop](../../evidence/motion.json) | 180 | 158 | 33740 | 33869 | 1.5 | 117.8 |
+| Fluid | 600 | 1 | 451 | 580 | 0.7 | 117.4 |
+| Gray–Scott | 600 | 1 | 357 | 486 | 0.6 | 118.0 |
+| Physarum | 600 | 1 | 407 | 536 | 0.6 | 116.9 |
+| L-system | 600 | 1 | 379 | 508 | 0.6 | 117.1 |
+| Four switches | 600 | 4 | 1090 | 1219 | 0.7 | 117.3 |
+| Idle | 36000 | 0 | 321 | 450 | 0.5 | 117.8 |
+| Pointer, 120 samples/s | 30000 | 60000 | 9177856 | 9177985 | 106.4 | 244.5 |
+| Hand, 30 poses/s | 18000 | 9000 | 14751005 | 14751134 | 107.3 | 262.8 |
+| Hand stress, 30 poses/s | 24000 | 12000 | 19671947 | 19672076 | 133.9 | 312.9 |
+
+Use [clip and point](../../../test/record/fixture.ts) with the mode defaults and `recordingVersion`. Switch every 120 ticks through L-system, Physarum, Gray–Scott and fluid. For sample i, set sequence i, tick floor(i/2) for pointer or 2i for hand, and time tick/60. For hand landmark j=0…20 use (32+sin(i+j), 32+cos(i+j), (j+1)/23). Measure compact JSON with a 40-character ASCII revision, browser `Chrome 159` and GPU `Apple M4 · 測試`. The observed wrapper used 129 bytes.
+
+The byte cap allows about 2 MB beyond five minutes of dense hand input while rejecting the larger stress case. The event ceiling admits 500 seconds of 120 Hz pointer input and bounds validation work separately. Ten minutes allows twice the hand benchmark duration while bounding the cost of replaying nearly empty files. The wrapper reserve exceeds 30 times the observed overhead.
+
+### Replay and export
+
+Recorder.start resets state, ingest stages accepted inputs and complete commits a tick after a successful simulation step. Stop drops uncommitted events. End capture before a live resize. Never store camera pixels. OfflineRenderer.render receives a simulation factory, recording and OfflineOpts {gridScale, canvasScale, jacobiIters, tickRate, output}. Require recorded and requested tickRate to equal 60 before any GPU work. Nominal capture fps does not affect tick timing. Use the Spec 07 registry for mode lookup. Rebuild the mode on each switch. Replay ticks 0 through totalTicks−1. Use the effective N′/N for positions, grid velocities, pose x/y and all cell-valued controls. Preserve z, angles, normalized settings and time. Recompute radius once from radiusFrac·N′. Use recorded iterations unless overridden upward. Encode frames with presentation time k/tickRate or return an ordered PNG sequence with timing manifest. Before allocating simulation or export buffers, validate the full event stream. For fluid segments, apply the 05 count check at the requested resolution using the effective radius after each parameter change. Observe stroke and mode resets. Reject an excessive count with the offending event index before any GPU work.
 
 The unreleased draft using fixedDt is superseded. Reject that field and unsupported rates. Derive dt from tickRate and set presentation timestamps to round(k·1000000/tickRate) microseconds, using adjacent differences for durations. Hash a 64² live run and two same-backend replays including idle ticks, mode edits, stroke resets and pose. Run scaling and export tests separately. Encode a suspension as an inactive control on the next executed tick before new input. Seal recording at the last complete tick on graphics loss.
 

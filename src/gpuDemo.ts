@@ -252,6 +252,7 @@ function state(event: "lost" | "failed" | "ready", error?: unknown) {
   sync();
 }
 function frame(ms: number) {
+  sessions.checkLimit();
   if (ready && !busy && !paused && !document.hidden) {
     try {
       const before = app.host.tick;

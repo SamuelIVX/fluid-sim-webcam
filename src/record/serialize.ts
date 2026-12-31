@@ -7,6 +7,15 @@ import { checkChemistry } from "../sim/modes/chemistry";
 
 import { checkSwarm } from "../sim/modes/swarm";
 
+import {
+  checkFileSize,
+  checkMotion,
+  maxEvents,
+  maxTicks,
+  tickRate,
+  utf8Bytes,
+} from "./limits";
+
 const scalar = v.pipe(
   v.number(),
   v.finite(),
@@ -100,7 +109,7 @@ const event = v.variant("kind", [
 ]);
 const schema = v.strictObject({
   schemaVersion: v.picklist([1, 2, 3, 4]),
-  tickRate: v.literal(60),
+  tickRate: v.literal(tickRate),
   captureFps: positive,
   liveGridN: axis,
   liveCanvas: v.strictObject({ w: axis, h: axis }),
@@ -108,10 +117,15 @@ const schema = v.strictObject({
   totalTicks: v.pipe(
     index,
     v.minValue(1),
-    v.maxValue(Math.floor((Number.MAX_SAFE_INTEGER / 1e6) * 60)),
+    v.maxValue(Math.floor((Number.MAX_SAFE_INTEGER / 1e6) * tickRate)),
+    v.maxValue(maxTicks, `Maximum ${maxTicks} ticks`),
   ),
   ...initial,
-  events: v.array(event),
+  events: v.pipe(
+    v.custom<unknown[]>(Array.isArray),
+    v.maxLength(maxEvents, `Maximum ${maxEvents} events`),
+    v.array(event),
+  ),
 });
 export type Parameters = v.InferOutput<typeof parameters>;
 export type MotionRecording = v.InferOutput<typeof schema>;
@@ -177,7 +191,7 @@ export function validated(input: unknown, supports = supported) {
     if (e.tick < previous || e.tick >= r.totalTicks)
       throw new Error(`${path}.tick`);
     if (e.sequence <= sequence) throw new Error(`${path}.sequence`);
-    if (e.tSec > (e.tick + 1) / 60) throw new Error(`${path}.tSec`);
+    if (e.tSec > (e.tick + 1) / r.tickRate) throw new Error(`${path}.tSec`);
     previous = e.tick;
     sequence = e.sequence;
     if (e.kind === "mode") {
@@ -255,8 +269,32 @@ export function preflight(r: MotionRecording, n: number, iters?: number) {
   }
 }
 export function serialize(recording: MotionRecording, supports = supported) {
-  return JSON.stringify(validated(recording, supports));
+  return checkMotion(JSON.stringify(validated(recording, supports)));
 }
+const envelope = v.strictObject({
+  revision: v.string(),
+  device: v.strictObject({
+    browser: v.optional(v.string()),
+    gpu: v.optional(v.string()),
+  }),
+  recording: v.unknown(),
+});
 export function deserialize(json: string, supports = supported) {
-  return validated(JSON.parse(json), supports);
+  checkFileSize(utf8Bytes(json));
+  const data: unknown = JSON.parse(json);
+  const input =
+    data && typeof data === "object" && "recording" in data
+      ? check(envelope, data, "diagnostics").recording
+      : data;
+  const recording = validated(input, supports);
+  // Compact number encodings can expand when written back as JSON.
+  checkMotion(JSON.stringify(recording));
+  return recording;
+}
+export async function readMotion(
+  file: Pick<File, "size" | "text">,
+  supports = supported,
+) {
+  checkFileSize(file.size);
+  return deserialize(await file.text(), supports);
 }

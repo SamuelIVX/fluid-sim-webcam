@@ -71,7 +71,7 @@ Register physarum. Store position and heading in alternating vertex buffers. Com
 
 Require EXT_color_buffer_float and EXT_float_blend plus a successful R32F additive draw and readback. Disable only this mode on failure. Use the README desktop reference for R7. Inactivity removes the steering bias.
 
-Movement and deposit share a point draw. Transform feedback captures the moved position and heading while rasterization adds one to that cell. The two buffers initially hold one million agents each. Growing beyond capacity copies the active prefix, and new IDs start from a seeded hash. Reducing the count retains the allocated buffers. Schema 3 records clips containing Physarum and preserves the earlier formats for other clips.
+Movement and deposit share a point draw. Transform feedback captures the moved position and heading while rasterization adds one to that cell. The two buffers initially hold one million agents each. Growing beyond capacity copies the active prefix, and new IDs start from a seeded hash. Reducing the count retains the allocated buffers. Physarum requires schema 3 unless the clip also contains L-system, which requires schema 4.
 
 ## Current State
 

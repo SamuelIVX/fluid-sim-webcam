@@ -16,6 +16,8 @@ The [CPU demo](https://samuelivx.github.io/fluid-sim-webcam/) lets you inspect t
 
 Open **Record & replay** in Ink studio. **Record** clears the tank and starts a new performance. **Stop recording** keeps the completed ticks in memory. Save the JSON before recording again or closing the page. **Open JSON** accepts motion files and local diagnostics. Replay pauses the live tank and uses a separate simulation.
 
+Record up to **10 minutes** or **60,000 events**. Dense hand input may reach the size limit sooner. Files can be up to **16 MiB**, with 4 KiB reserved in the compact motion budget for diagnostics. Capture keeps the last complete tick at the limit. If an older file exceeds these limits, opening it leaves the current clip intact. See the [format and limits](docs/specs/active/06-motion-recording-offline-rerender.md#recording-limits).
+
 Fluid-only recordings keep the version 1 JSON format. Gray–Scott requires version 2, Physarum requires version 3 and L-system requires version 4. Mixed recordings use the highest version needed by any recorded mode. When replaying at a larger grid size, sensor reach and step size scale with the grid. The agent count stays fixed.
 
 Keep the original settings to reproduce a run on the same device. A larger simulation grid or more pressure sweeps can change the flow. Output size controls the image dimensions independently. Timing stays at 60 ticks per second, even if rendering takes longer.
@@ -60,10 +62,10 @@ TypeScript keeps camera, presentation and export in one browser application. Web
 - [10 · L-system branching art](docs/specs/active/10-lsystem-mode.md)
 - [11 · Field diagnostics, benchmarks and demonstration](docs/specs/active/11-evidence-artifact.md)
 - [12 · Green theme and engine navigation](docs/specs/active/12-green-engine-switch.md)
+- [13 · Recording safety and specification consistency](docs/specs/active/13-recording-safety.md)
 
 Planned audit follow-up, in implementation order
 
-- [13 · Recording safety and specification consistency](docs/specs/active/13-recording-safety.md)
 - [14 · Accessibility and browser hardening](docs/specs/active/14-accessibility-browser-hardening.md)
 - [15 · CI, supply-chain integrity and numerical verification](docs/specs/active/15-ci-integrity-verification.md)
 - [16 · Hardware validation and performance investigation](docs/specs/active/16-hardware-performance.md)
@@ -74,7 +76,7 @@ Planned audit follow-up, in implementation order
     └→ 03 → 04 ─┘          └→ 07 → 08, 09, 10 (independent)
 ```
 
-The graph shows the original prerequisite chains. Each spec lists its direct dependencies. The next four phases build on the shipped modes and navigation.
+The graph shows the original prerequisite chains. Each spec lists its direct dependencies. The four audit phases build on the shipped modes and navigation.
 
 ```text
 06–10, 12 → 13 → 14 → 15 → 16 ← 11
@@ -117,7 +119,7 @@ Laptop configuration checked locally. Desktop details are provisional. Verify th
 | Camera, HandFrame | 03 | 04 | Raw image coordinates, stable IDs, monotonic ms |
 | PointerAdapter, InputPipeline, ControlSample | 04 | 05–10 | Seconds, continuous grid coordinates, stroke boundaries and optional full pose |
 | FluidApp, SplatController, SplatConfig | 05 | 06, 07 | Each sample assigned once. Only fluid converts to splats |
-| MotionRecording, OfflineRenderer | 06 | 07–11 | Integer tick rate, ordered events and injected factory |
+| MotionRecording, OfflineRenderer | 06 | 07–13 | Integer tick rate, ordered events and injected factory |
 | Simulation, SimInput, ModeHost, registry | 07 | 08–10 | Ordered controls and pose without fluid splats |
 | Benchmark report and panels | 11 | 16, release documentation | Same tick and versioned inputs |
 | Engine navigation and unsaved motion warning | 12 | 13–14 | Native routes and protected local work |
