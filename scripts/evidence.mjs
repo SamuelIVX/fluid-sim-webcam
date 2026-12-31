@@ -105,8 +105,82 @@ try {
       });
       break;
     }
+    case "fixture": {
+      const text = await page.evaluate(async () =>
+        (await import("./evidenceArt.ts")).design(),
+      );
+      await json("motion.json", JSON.parse(text));
+      break;
+    }
+    case "art": {
+      const motion = await readFile("docs/evidence/motion.json", "utf8");
+      const digest = sha(motion);
+      if (
+        digest !==
+        "df9eecb441062afa8dfcec86211eee75e4b81c82b6dc8b2304f8c1a0fcfeec6e"
+      )
+        throw new Error("Motion fixture mismatch");
+      const cdp = await browser.newBrowserCDPSession();
+      const { processInfo } = await cdp.send("SystemInfo.getProcessInfo");
+      const pids = processInfo.map((p) => p.id).join(",");
+      let peakKiB = 0;
+      const timer = setInterval(() => {
+        const rss = execFileSync("ps", ["-o", "rss=", "-p", pids], {
+          encoding: "utf8",
+        });
+        peakKiB = Math.max(
+          peakKiB,
+          rss
+            .trim()
+            .split(/\s+/)
+            .reduce((total, v) => total + Number(v), 0),
+        );
+      }, 200);
+      try {
+        const { url, sheet, ...report } = await page.evaluate(
+          async (text) => (await import("./evidenceArt.ts")).art(text),
+          motion,
+        );
+        const gpu = await page.evaluate(() => {
+          const gl = document.createElement("canvas").getContext("webgl2");
+          const debug = gl?.getExtension("WEBGL_debug_renderer_info");
+          return debug
+            ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)
+            : "masked";
+        });
+        for (const [name, data] of [
+          ["fields.png", sheet],
+          ["replay.webm", url],
+        ]) {
+          const bytes = Buffer.from(data.split(",")[1], "base64");
+          if (!bytes.length) throw new Error("Incomplete export");
+          await save(name, bytes);
+        }
+        await json("art.json", {
+          machine: { ...machine, gpu },
+          source: {
+            kind: "fixed",
+            version: 1,
+            reference: "motion.json",
+            digest,
+          },
+          peakKiB,
+          ...report,
+        });
+        console.log(
+          report.fields,
+          report.residuals,
+          report.renderMs,
+          report.duration,
+          peakKiB,
+        );
+      } finally {
+        clearInterval(timer);
+      }
+      break;
+    }
     default:
-      throw new Error("Choose sweep or tracking");
+      throw new Error("Choose sweep, tracking, fixture or art");
   }
 } finally {
   await browser?.close();

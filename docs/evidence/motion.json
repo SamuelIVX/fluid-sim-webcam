@@ -1,0 +1,2539 @@
+{
+  "schemaVersion": 1,
+  "tickRate": 60,
+  "captureFps": 60,
+  "liveGridN": 256,
+  "liveCanvas": {
+    "w": 768,
+    "h": 768
+  },
+  "totalTicks": 180,
+  "mode": "fluid",
+  "seed": 17,
+  "params": {
+    "solver": "jacobi",
+    "visc": 0,
+    "diff": 0,
+    "iters": 30,
+    "decay": 0.995,
+    "forceGain": 0.65,
+    "radiusFrac": 0.022,
+    "maxDelta": 1.2,
+    "colorScheme": "fixed",
+    "fixedColor": [0.03, 0.64, 1]
+  },
+  "events": [
+    {
+      "tick": 0,
+      "sequence": 0,
+      "tSec": 0,
+      "kind": "control",
+      "active": true,
+      "strokeStart": true,
+      "gridPos": {
+        "x": 148.48,
+        "y": 209.92000000000002
+      },
+      "gridVel": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "tick": 1,
+      "sequence": 1,
+      "tSec": 0.016666666666666666,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 154.05723781956988,
+        "y": 212.90717139857932
+      },
+      "gridVel": {
+        "x": 334.63426917419326,
+        "y": 179.2302839147584
+      }
+    },
+    {
+      "tick": 2,
+      "sequence": 2,
+      "tSec": 0.03333333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 158.03973220080877,
+        "y": 214.56359533223474
+      },
+      "gridVel": {
+        "x": 238.94966287433363,
+        "y": 99.38543601932508
+      }
+    },
+    {
+      "tick": 3,
+      "sequence": 3,
+      "tSec": 0.05,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 160.57284315863208,
+        "y": 214.7762508622115
+      },
+      "gridVel": {
+        "x": 151.98665746939866,
+        "y": 12.759331798605444
+      }
+    },
+    {
+      "tick": 4,
+      "sequence": 4,
+      "tSec": 0.06666666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 161.91039564561942,
+        "y": 213.4605054779121
+      },
+      "gridVel": {
+        "x": 80.25314921924007,
+        "y": -78.94472305796342
+      }
+    },
+    {
+      "tick": 5,
+      "sequence": 5,
+      "tSec": 0.08333333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 162.3916931904625,
+        "y": 210.5646446269531
+      },
+      "gridVel": {
+        "x": 28.877852690584405,
+        "y": -173.7516510575398
+      }
+    },
+    {
+      "tick": 6,
+      "sequence": 6,
+      "tSec": 0.1,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 162.41183972176447,
+        "y": 206.07349155909924
+      },
+      "gridVel": {
+        "x": 1.208791878118518,
+        "y": -269.46918407123235
+      }
+    },
+    {
+      "tick": 7,
+      "sequence": 7,
+      "tSec": 0.11666666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 162.38773179156794,
+        "y": 200.01094886955735
+      },
+      "gridVel": {
+        "x": -1.446475811791288,
+        "y": -363.7525613725131
+      }
+    },
+    {
+      "tick": 8,
+      "sequence": 8,
+      "tSec": 0.13333333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 162.72242479773269,
+        "y": 192.44133089945083
+      },
+      "gridVel": {
+        "x": 20.081580369884477,
+        "y": -454.17707820639123
+      }
+    },
+    {
+      "tick": 9,
+      "sequence": 9,
+      "tSec": 0.15,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 163.77070458448742,
+        "y": 183.46939962210038
+      },
+      "gridVel": {
+        "x": 62.896787205284,
+        "y": -538.315876641027
+      }
+    },
+    {
+      "tick": 10,
+      "sequence": 10,
+      "tSec": 0.16666666666666666,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 165.8085998901276,
+        "y": 173.23906413474256
+      },
+      "gridVel": {
+        "x": 122.27371833841062,
+        "y": -613.8201292414692
+      }
+    },
+    {
+      "tick": 11,
+      "sequence": 11,
+      "tSec": 0.18333333333333332,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 169.0092590880889,
+        "y": 161.9307535386275
+      },
+      "gridVel": {
+        "x": 192.03955187767804,
+        "y": -678.4986357669038
+      }
+    },
+    {
+      "tick": 12,
+      "sequence": 12,
+      "tSec": 0.2,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 173.427111176435,
+        "y": 149.75752288219113
+      },
+      "gridVel": {
+        "x": 265.07112530076654,
+        "y": -730.3938393861824
+      }
+    },
+    {
+      "tick": 13,
+      "sequence": 13,
+      "tSec": 0.21666666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 178.99157577482774,
+        "y": 136.95999999999998
+      },
+      "gridVel": {
+        "x": 333.8678759035639,
+        "y": -767.8513729314687
+      }
+    },
+    {
+      "tick": 14,
+      "sequence": 14,
+      "tSec": 0.23333333333333334,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 185.51083173080332,
+        "y": 123.80032560240635
+      },
+      "gridVel": {
+        "x": 391.15535735853484,
+        "y": -789.5804638556181
+      }
+    },
+    {
+      "tick": 15,
+      "sequence": 15,
+      "tSec": 0.25,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 192.6853584560581,
+        "y": 110.55527809173869
+      },
+      "gridVel": {
+        "x": 430.4716035152876,
+        "y": -794.7028506400596
+      }
+    },
+    {
+      "tick": 16,
+      "sequence": 16,
+      "tSec": 0.26666666666666666,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 200.13019113053232,
+        "y": 97.50880674207177
+      },
+      "gridVel": {
+        "x": 446.6899604684528,
+        "y": -782.788280980015
+      }
+    },
+    {
+      "tick": 17,
+      "sequence": 17,
+      "tSec": 0.2833333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 207.40414147339288,
+        "y": 84.94422079279165
+      },
+      "gridVel": {
+        "x": 436.4370205716335,
+        "y": -753.8751569568069
+      }
+    },
+    {
+      "tick": 18,
+      "sequence": 18,
+      "tSec": 0.3,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 214.0436843350527,
+        "y": 73.13629670475937
+      },
+      "gridVel": {
+        "x": 398.3725716995883,
+        "y": -708.4754452819368
+      }
+    },
+    {
+      "tick": 19,
+      "sequence": 19,
+      "tSec": 0.31666666666666665,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 219.59884046648958,
+        "y": 62.343570706244925
+      },
+      "gridVel": {
+        "x": 333.3093678862133,
+        "y": -647.563559910867
+      }
+    },
+    {
+      "tick": 20,
+      "sequence": 20,
+      "tSec": 0.3333333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 223.6682266893995,
+        "y": 52.80107859387181
+      },
+      "gridVel": {
+        "x": 244.16317337459475,
+        "y": -572.5495267423871
+      }
+    },
+    {
+      "tick": 21,
+      "sequence": 21,
+      "tSec": 0.35,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 225.93050889861888,
+        "y": 44.71378972628615
+      },
+      "gridVel": {
+        "x": 135.73693255316357,
+        "y": -485.23733205513935
+      }
+    },
+    {
+      "tick": 22,
+      "sequence": 22,
+      "tSec": 0.36666666666666664,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 226.169775816663,
+        "y": 38.25095781805487
+      },
+      "gridVel": {
+        "x": 14.356015082646536,
+        "y": -387.7699144938768
+      }
+    },
+    {
+      "tick": 23,
+      "sequence": 23,
+      "tSec": 0.38333333333333336,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 224.29282989289135,
+        "y": 33.54157843744578
+      },
+      "gridVel": {
+        "x": -112.6167554262986,
+        "y": -282.5627628365456
+      }
+    },
+    {
+      "tick": 24,
+      "sequence": 24,
+      "tSec": 0.4,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 220.33702842489225,
+        "y": 30.671103292620703
+      },
+      "gridVel": {
+        "x": -237.34808807994568,
+        "y": -172.2285086895045
+      }
+    },
+    {
+      "tick": 25,
+      "sequence": 25,
+      "tSec": 0.4166666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 214.4680526122812,
+        "y": 29.679515994194556
+      },
+      "gridVel": {
+        "x": -352.13854875666243,
+        "y": -59.495237905568814
+      }
+    },
+    {
+      "tick": 26,
+      "sequence": 26,
+      "tSec": 0.43333333333333335,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 206.96777604433305,
+        "y": 30.560824764182865
+      },
+      "gridVel": {
+        "x": -450.01659407688976,
+        "y": 52.878526199298506
+      }
+    },
+    {
+      "tick": 27,
+      "sequence": 27,
+      "tSec": 0.45,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 198.2131844019298,
+        "y": 33.26397642666129
+      },
+      "gridVel": {
+        "x": -525.2754985441953,
+        "y": 162.18909974870536
+      }
+    },
+    {
+      "tick": 28,
+      "sequence": 28,
+      "tSec": 0.4666666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 188.64800331720187,
+        "y": 37.695144941313224
+      },
+      "gridVel": {
+        "x": -573.9108650836755,
+        "y": 265.87011087911617
+      }
+    },
+    {
+      "tick": 29,
+      "sequence": 29,
+      "tSec": 0.48333333333333334,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 178.74926570815097,
+        "y": 43.72129869886809
+      },
+      "gridVel": {
+        "x": -593.9242565430538,
+        "y": 361.56922545329195
+      }
+    },
+    {
+      "tick": 30,
+      "sequence": 30,
+      "tSec": 0.5,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 168.99144814493548,
+        "y": 51.17490567445597
+      },
+      "gridVel": {
+        "x": -585.4690537929298,
+        "y": 447.21641853527285
+      }
+    },
+    {
+      "tick": 31,
+      "sequence": 31,
+      "tSec": 0.5166666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 159.81099647169566,
+        "y": 59.859596059230924
+      },
+      "gridVel": {
+        "x": -550.8271003943889,
+        "y": 521.0814230864971
+      }
+    },
+    {
+      "tick": 32,
+      "sequence": 32,
+      "tSec": 0.5333333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 151.57402895536956,
+        "y": 69.55656966279443
+      },
+      "gridVel": {
+        "x": -494.2180509795662,
+        "y": 581.8184162138105
+      }
+    },
+    {
+      "tick": 33,
+      "sequence": 33,
+      "tSec": 0.55,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 144.54975319186534,
+        "y": 80.03151141271627
+      },
+      "gridVel": {
+        "x": -421.45654581025326,
+        "y": 628.4965049953104
+      }
+    },
+    {
+      "tick": 34,
+      "sequence": 34,
+      "tSec": 0.5666666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 138.8916807796711,
+        "y": 91.0417635519939
+      },
+      "gridVel": {
+        "x": -339.4843447316538,
+        "y": 660.6151283566576
+      }
+    },
+    {
+      "tick": 35,
+      "sequence": 35,
+      "tSec": 0.5833333333333334,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 134.62810708726423,
+        "y": 102.34349816106652
+      },
+      "gridVel": {
+        "x": -255.81442154441277,
+        "y": 678.1040765443574
+      }
+    },
+    {
+      "tick": 36,
+      "sequence": 36,
+      "tSec": 0.6,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 131.66259099531644,
+        "y": 113.69863853028978
+      },
+      "gridVel": {
+        "x": -177.93096551686745,
+        "y": 681.3084221533959
+      }
+    },
+    {
+      "tick": 37,
+      "sequence": 37,
+      "tSec": 0.6166666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 129.7843791297745,
+        "y": 124.8812924119294
+      },
+      "gridVel": {
+        "x": -112.69271193251654,
+        "y": 670.9592328983765
+      }
+    },
+    {
+      "tick": 38,
+      "sequence": 38,
+      "tSec": 0.6333333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 128.68793323235042,
+        "y": 135.68348363808133
+      },
+      "gridVel": {
+        "x": -65.78675384544454,
+        "y": 648.131473569116
+      }
+    },
+    {
+      "tick": 39,
+      "sequence": 39,
+      "tSec": 0.65,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 127.99999999999999,
+        "y": 145.92
+      },
+      "gridVel": {
+        "x": -41.27599394102589,
+        "y": 614.1909817151196
+      }
+    },
+    {
+      "tick": 40,
+      "sequence": 40,
+      "tSec": 0.6666666666666666,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 127.31206676764958,
+        "y": 155.4322133311135
+      },
+      "gridVel": {
+        "x": -41.27599394102418,
+        "y": 570.7327998668109
+      }
+    },
+    {
+      "tick": 41,
+      "sequence": 41,
+      "tSec": 0.6833333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 126.21562087022552,
+        "y": 164.09077084880283
+      },
+      "gridVel": {
+        "x": -65.78675384544368,
+        "y": 519.5134510613599
+      }
+    },
+    {
+      "tick": 42,
+      "sequence": 42,
+      "tSec": 0.7,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 124.33740900468356,
+        "y": 171.79710322333884
+      },
+      "gridVel": {
+        "x": -112.6927119325174,
+        "y": 462.3799424721602
+      }
+    },
+    {
+      "tick": 43,
+      "sequence": 43,
+      "tSec": 0.7166666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 121.3718929127358,
+        "y": 178.4837426687175
+      },
+      "gridVel": {
+        "x": -177.93096551686574,
+        "y": 401.1983667227196
+      }
+    },
+    {
+      "tick": 44,
+      "sequence": 44,
+      "tSec": 0.7333333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 117.10831922032894,
+        "y": 184.11349165642642
+      },
+      "gridVel": {
+        "x": -255.8144215444119,
+        "y": 337.7849392625353
+      }
+    },
+    {
+      "tick": 45,
+      "sequence": 45,
+      "tSec": 0.75,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 111.4502468081347,
+        "y": 188.6775277388882
+      },
+      "gridVel": {
+        "x": -339.48434473165463,
+        "y": 273.8421649477061
+      }
+    },
+    {
+      "tick": 46,
+      "sequence": 46,
+      "tSec": 0.7666666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 104.42597104463047,
+        "y": 192.1925706431477
+      },
+      "gridVel": {
+        "x": -421.45654581025326,
+        "y": 210.90257425557013
+      }
+    },
+    {
+      "tick": 47,
+      "sequence": 47,
+      "tSec": 0.7833333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 96.18900352830435,
+        "y": 194.6972726472476
+      },
+      "gridVel": {
+        "x": -494.21805097956707,
+        "y": 150.28212024599384
+      }
+    },
+    {
+      "tick": 48,
+      "sequence": 48,
+      "tSec": 0.8,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 87.0085518550646,
+        "y": 196.24802091747793
+      },
+      "gridVel": {
+        "x": -550.8271003943855,
+        "y": 93.0448962138206
+      }
+    },
+    {
+      "tick": 49,
+      "sequence": 49,
+      "tSec": 0.8166666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 77.25073429184907,
+        "y": 196.91435990044647
+      },
+      "gridVel": {
+        "x": -585.4690537929315,
+        "y": 39.9803389781124
+      }
+    },
+    {
+      "tick": 50,
+      "sequence": 50,
+      "tSec": 0.8333333333333334,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 67.35199668279812,
+        "y": 196.7742523083976
+      },
+      "gridVel": {
+        "x": -593.9242565430573,
+        "y": -8.406455522932674
+      }
+    },
+    {
+      "tick": 51,
+      "sequence": 51,
+      "tSec": 0.85,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 57.78681559807025,
+        "y": 195.90939835888648
+      },
+      "gridVel": {
+        "x": -573.9108650836721,
+        "y": -51.89123697066691
+      }
+    },
+    {
+      "tick": 52,
+      "sequence": 52,
+      "tSec": 0.8666666666666667,
+      "kind": "setting",
+      "key": "fixedColor",
+      "value": [1, 0.08, 0.24]
+    },
+    {
+      "tick": 52,
+      "sequence": 53,
+      "tSec": 0.8666666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 49.03222395566692,
+        "y": 194.40082476418286
+      },
+      "gridVel": {
+        "x": -525.2754985441995,
+        "y": -90.51441568221719
+      }
+    },
+    {
+      "tick": 53,
+      "sequence": 54,
+      "tSec": 0.8833333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 41.531947387718716,
+        "y": 192.32493792641975
+      },
+      "gridVel": {
+        "x": -450.0165940768923,
+        "y": -124.55321026578645
+      }
+    },
+    {
+      "tick": 54,
+      "sequence": 55,
+      "tSec": 0.9,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 35.66297157510776,
+        "y": 189.75021065970506
+      },
+      "gridVel": {
+        "x": -352.1385487566573,
+        "y": -154.48363600288133
+      }
+    },
+    {
+      "tick": 55,
+      "sequence": 56,
+      "tSec": 0.9166666666666666,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 31.70717010710864,
+        "y": 186.73463963902412
+      },
+      "gridVel": {
+        "x": -237.34808807994716,
+        "y": -180.93426124085624
+      }
+    },
+    {
+      "tick": 56,
+      "sequence": 57,
+      "tSec": 0.9333333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 29.830224183337023,
+        "y": 183.32407306107677
+      },
+      "gridVel": {
+        "x": -112.6167554262971,
+        "y": -204.63399467684098
+      }
+    },
+    {
+      "tick": 57,
+      "sequence": 58,
+      "tSec": 0.95,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 30.069491101381136,
+        "y": 179.55146631430287
+      },
+      "gridVel": {
+        "x": 14.35601508264675,
+        "y": -226.35640480643417
+      }
+    },
+    {
+      "tick": 58,
+      "sequence": 59,
+      "tSec": 0.9666666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 32.33177331060054,
+        "y": 175.437079574225
+      },
+      "gridVel": {
+        "x": 135.7369325531642,
+        "y": -246.8632044046717
+      }
+    },
+    {
+      "tick": 59,
+      "sequence": 60,
+      "tSec": 0.9833333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 36.40115953351042,
+        "y": 170.9895870324168
+      },
+      "gridVel": {
+        "x": 244.16317337459304,
+        "y": -266.84955250849214
+      }
+    },
+    {
+      "tick": 60,
+      "sequence": 61,
+      "tSec": 1,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 41.956315664947255,
+        "y": 166.208024809192
+      },
+      "gridVel": {
+        "x": 333.3093678862099,
+        "y": -286.89373339348776
+      }
+    },
+    {
+      "tick": 61,
+      "sequence": 62,
+      "tSec": 1.0166666666666666,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 48.59585852660704,
+        "y": 161.08446530044264
+      },
+      "gridVel": {
+        "x": 398.37257169958707,
+        "y": -307.413570524962
+      }
+    },
+    {
+      "tick": 62,
+      "sequence": 63,
+      "tSec": 1.0333333333333334,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 55.86980886946765,
+        "y": 155.6072714351208
+      },
+      "gridVel": {
+        "x": 436.4370205716365,
+        "y": -328.6316319193111
+      }
+    },
+    {
+      "tick": 63,
+      "sequence": 64,
+      "tSec": 1.05,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 63.314641543941846,
+        "y": 149.76475652861214
+      },
+      "gridVel": {
+        "x": 446.68996046845194,
+        "y": -350.55089439051926
+      }
+    },
+    {
+      "tick": 64,
+      "sequence": 65,
+      "tSec": 1.0666666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 70.48916826919664,
+        "y": 143.54905529543848
+      },
+      "gridVel": {
+        "x": 430.4716035152876,
+        "y": -372.94207399041966
+      }
+    },
+    {
+      "tick": 65,
+      "sequence": 66,
+      "tSec": 1.0833333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 77.00842422517218,
+        "y": 136.96000000000006
+      },
+      "gridVel": {
+        "x": 391.1553573585323,
+        "y": -395.3433177263048
+      }
+    },
+    {
+      "tick": 66,
+      "sequence": 67,
+      "tSec": 1.1,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 82.57288882356497,
+        "y": 130.00879318915906
+      },
+      "gridVel": {
+        "x": 333.8678759035673,
+        "y": -417.07240865046003
+      }
+    },
+    {
+      "tick": 67,
+      "sequence": 68,
+      "tSec": 1.1166666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 86.99074091191105,
+        "y": 122.7212751017541
+      },
+      "gridVel": {
+        "x": 265.07112530076483,
+        "y": -437.2510852442977
+      }
+    },
+    {
+      "tick": 68,
+      "sequence": 69,
+      "tSec": 1.1333333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 90.19140010987242,
+        "y": 115.14059944169354
+      },
+      "gridVel": {
+        "x": 192.0395518776823,
+        "y": -454.84053960363383
+      }
+    },
+    {
+      "tick": 69,
+      "sequence": 70,
+      "tSec": 1.15,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 92.22929541551258,
+        "y": 107.32915511444938
+      },
+      "gridVel": {
+        "x": 122.27371833840976,
+        "y": -468.68665963464963
+      }
+    },
+    {
+      "tick": 70,
+      "sequence": 71,
+      "tSec": 1.1666666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 93.27757520226733,
+        "y": 99.36960279501821
+      },
+      "gridVel": {
+        "x": 62.89678720528485,
+        "y": -477.5731391658701
+      }
+    },
+    {
+      "tick": 71,
+      "sequence": 72,
+      "tSec": 1.1833333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 93.61226820843203,
+        "y": 91.36493254338546
+      },
+      "gridVel": {
+        "x": 20.08158036988192,
+        "y": -480.28021509796474
+      }
+    },
+    {
+      "tick": 72,
+      "sequence": 73,
+      "tSec": 1.2,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 93.58816027823556,
+        "y": 83.43749057874606
+      },
+      "gridVel": {
+        "x": -1.4464758117878773,
+        "y": -475.64651787836397
+      }
+    },
+    {
+      "tick": 73,
+      "sequence": 74,
+      "tSec": 1.2166666666666666,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 93.6083068095375,
+        "y": 75.72696803893645
+      },
+      "gridVel": {
+        "x": 1.2087918781159601,
+        "y": -462.631352388577
+      }
+    },
+    {
+      "tick": 74,
+      "sequence": 75,
+      "tSec": 1.2333333333333334,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 94.08960435438061,
+        "y": 68.38739023489019
+      },
+      "gridVel": {
+        "x": 28.877852690586963,
+        "y": -440.37466824277544
+      }
+    },
+    {
+      "tick": 75,
+      "sequence": 76,
+      "tSec": 1.25,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 95.42715684136792,
+        "y": 61.58318966063314
+      },
+      "gridVel": {
+        "x": 80.25314921923837,
+        "y": -408.25203445542314
+      }
+    },
+    {
+      "tick": 76,
+      "sequence": 77,
+      "tSec": 1.2666666666666666,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 97.96026779919121,
+        "y": 55.484487965150386
+      },
+      "gridVel": {
+        "x": 151.9866574693978,
+        "y": -365.9221017289651
+      }
+    },
+    {
+      "tick": 77,
+      "sequence": 78,
+      "tSec": 1.2833333333333334,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 101.94276218043014,
+        "y": 50.26174946635413
+      },
+      "gridVel": {
+        "x": 238.94966287433533,
+        "y": -313.36430992777525
+      }
+    },
+    {
+      "tick": 78,
+      "sequence": 79,
+      "tSec": 1.3,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 107.51999999999998,
+        "y": 46.08000000000001
+      },
+      "gridVel": {
+        "x": 334.6342691741907,
+        "y": -250.90496798124718
+      }
+    },
+    {
+      "tick": 79,
+      "sequence": 80,
+      "tSec": 1.3166666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 114.71441596714888,
+        "y": 43.0928286014207
+      },
+      "gridVel": {
+        "x": 431.66495802893394,
+        "y": -179.23028391475881
+      }
+    },
+    {
+      "tick": 80,
+      "sequence": 81,
+      "tSec": 1.3333333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 123.42074629693492,
+        "y": 41.43640466776527
+      },
+      "gridVel": {
+        "x": 522.3798197871624,
+        "y": -99.38543601932594
+      }
+    },
+    {
+      "tick": 81,
+      "sequence": 82,
+      "tSec": 1.35,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 133.41133907708902,
+        "y": 41.223749137788516
+      },
+      "gridVel": {
+        "x": 599.4355668092462,
+        "y": -12.759331798605018
+      }
+    },
+    {
+      "tick": 82,
+      "sequence": 83,
+      "tSec": 1.3666666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 144.35114833055022,
+        "y": 42.53949452208787
+      },
+      "gridVel": {
+        "x": 656.3885552076715,
+        "y": 78.94472305796128
+      }
+    },
+    {
+      "tick": 83,
+      "sequence": 84,
+      "tSec": 1.3833333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 155.8212471265287,
+        "y": 45.43535537304689
+      },
+      "gridVel": {
+        "x": 688.2059277587092,
+        "y": 173.75165105754107
+      }
+    },
+    {
+      "tick": 84,
+      "sequence": 85,
+      "tSec": 1.4,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 167.34902214502253,
+        "y": 49.92650844090075
+      },
+      "gridVel": {
+        "x": 691.6665011096296,
+        "y": 269.4691840712315
+      }
+    },
+    {
+      "tick": 85,
+      "sequence": 86,
+      "tSec": 1.4166666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 178.4426841314366,
+        "y": 55.98905113044262
+      },
+      "gridVel": {
+        "x": 665.6197191848446,
+        "y": 363.7525613725123
+      }
+    },
+    {
+      "tick": 86,
+      "sequence": 87,
+      "tSec": 1.4333333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 188.62738738211928,
+        "y": 63.558669100549096
+      },
+      "gridVel": {
+        "x": 611.0821950409604,
+        "y": 454.17707820638867
+      }
+    },
+    {
+      "tick": 87,
+      "sequence": 88,
+      "tSec": 1.45,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 197.4801237314915,
+        "y": 72.53060037789949
+      },
+      "gridVel": {
+        "x": 531.1641809623325,
+        "y": 538.3158766410236
+      }
+    },
+    {
+      "tick": 88,
+      "sequence": 89,
+      "tSec": 1.4666666666666666,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 204.66065255228256,
+        "y": 82.76093586525724
+      },
+      "gridVel": {
+        "x": 430.83172924746407,
+        "y": 613.8201292414649
+      }
+    },
+    {
+      "tick": 89,
+      "sequence": 90,
+      "tSec": 1.4833333333333334,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 209.93604045319643,
+        "y": 94.0692464613726
+      },
+      "gridVel": {
+        "x": 316.5232740548322,
+        "y": 678.4986357669218
+      }
+    },
+    {
+      "tick": 90,
+      "sequence": 91,
+      "tSec": 1.5,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 213.1968880182061,
+        "y": 106.24247711780887
+      },
+      "gridVel": {
+        "x": 195.65085390058016,
+        "y": 730.3938393861765
+      }
+    },
+    {
+      "tick": 91,
+      "sequence": 92,
+      "tSec": 1.5166666666666666,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 214.46397631383837,
+        "y": 119.03999999999996
+      },
+      "gridVel": {
+        "x": 76.02529773793663,
+        "y": 767.8513729314653
+      }
+    },
+    {
+      "tick": 92,
+      "sequence": 93,
+      "tSec": 1.5333333333333334,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 213.88482125055657,
+        "y": 132.19967439759355
+      },
+      "gridVel": {
+        "x": -34.74930379690818,
+        "y": 789.5804638556154
+      }
+    },
+    {
+      "tick": 93,
+      "sequence": 94,
+      "tSec": 1.55,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 211.72041958297095,
+        "y": 145.4447219082612
+      },
+      "gridVel": {
+        "x": -129.86410005513733,
+        "y": 794.7028506400579
+      }
+    },
+    {
+      "tick": 94,
+      "sequence": 95,
+      "tSec": 1.5666666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 208.3232435475991,
+        "y": 158.4911932579282
+      },
+      "gridVel": {
+        "x": -203.83056212231054,
+        "y": 782.7882809800201
+      }
+    },
+    {
+      "tick": 95,
+      "sequence": 96,
+      "tSec": 1.5833333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 204.1082308187558,
+        "y": 171.05577920720827
+      },
+      "gridVel": {
+        "x": -252.90076373059833,
+        "y": 753.8751569568052
+      }
+    },
+    {
+      "tick": 96,
+      "sequence": 97,
+      "tSec": 1.6,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 199.5190681617905,
+        "y": 182.8637032952405
+      },
+      "gridVel": {
+        "x": -275.349759417918,
+        "y": 708.4754452819334
+      }
+    },
+    {
+      "tick": 97,
+      "sequence": 98,
+      "tSec": 1.6166666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 194.992437323302,
+        "y": 193.65642929375497
+      },
+      "gridVel": {
+        "x": -271.59785030931005,
+        "y": 647.5635599108682
+      }
+    },
+    {
+      "tick": 98,
+      "sequence": 99,
+      "tSec": 1.6333333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 190.9230511003921,
+        "y": 203.1989214061281
+      },
+      "gridVel": {
+        "x": -244.16317337459475,
+        "y": 572.5495267423884
+      }
+    },
+    {
+      "tick": 99,
+      "sequence": 100,
+      "tSec": 1.65,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 187.63224359822428,
+        "y": 211.2862102737139
+      },
+      "gridVel": {
+        "x": -197.44845013006852,
+        "y": 485.237332055147
+      }
+    },
+    {
+      "tick": 100,
+      "sequence": 101,
+      "tSec": 1.6666666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 185.34259647548572,
+        "y": 217.7490421819452
+      },
+      "gridVel": {
+        "x": -137.37882736431345,
+        "y": 387.76991449387936
+      }
+    },
+    {
+      "tick": 101,
+      "sequence": 102,
+      "tSec": 1.6833333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 184.16060478524008,
+        "y": 222.4584215625542
+      },
+      "gridVel": {
+        "x": -70.9195014147383,
+        "y": 282.5627628365396
+      }
+    },
+    {
+      "tick": 102,
+      "sequence": 103,
+      "tSec": 1.7,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 184.06874961413678,
+        "y": 225.32889670737933
+      },
+      "gridVel": {
+        "x": -5.511310266198279,
+        "y": 172.2285086895073
+      }
+    },
+    {
+      "tick": 103,
+      "sequence": 104,
+      "tSec": 1.7166666666666666,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 184.92760036907862,
+        "y": 226.3204840058054
+      },
+      "gridVel": {
+        "x": 51.531045296510456,
+        "y": 59.49523790556498
+      }
+    },
+    {
+      "tick": 104,
+      "sequence": 105,
+      "tSec": 1.7333333333333334,
+      "kind": "setting",
+      "key": "fixedColor",
+      "value": [1, 0.64, 0.03]
+    },
+    {
+      "tick": 104,
+      "sequence": 106,
+      "tSec": 1.7333333333333334,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 186.48777604433306,
+        "y": 225.43917523581712
+      },
+      "gridVel": {
+        "x": 93.6105405152665,
+        "y": -52.87852619929765
+      }
+    },
+    {
+      "tick": 105,
+      "sequence": 107,
+      "tSec": 1.75,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 188.4108147927114,
+        "y": 222.7360235733387
+      },
+      "gridVel": {
+        "x": 115.3823249026999,
+        "y": -162.18909974870428
+      }
+    },
+    {
+      "tick": 106,
+      "sequence": 108,
+      "tSec": 1.7666666666666666,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 190.2972962240835,
+        "y": 218.3048550586868
+      },
+      "gridVel": {
+        "x": 113.1888858823271,
+        "y": -265.8701108791149
+      }
+    },
+    {
+      "tick": 107,
+      "sequence": 109,
+      "tSec": 1.7833333333333334,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 191.71998673425927,
+        "y": 212.27870130113195
+      },
+      "gridVel": {
+        "x": 85.36143061054531,
+        "y": -361.5692254532911
+      }
+    },
+    {
+      "tick": 108,
+      "sequence": 110,
+      "tSec": 1.8,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 192.25938017104355,
+        "y": 204.82509432554403
+      },
+      "gridVel": {
+        "x": 32.36360620705682,
+        "y": -447.216418535275
+      }
+    },
+    {
+      "tick": 109,
+      "sequence": 111,
+      "tSec": 1.8166666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 191.5388157081564,
+        "y": 196.14040394076915
+      },
+      "gridVel": {
+        "x": -43.233867773229235,
+        "y": -521.0814230864929
+      }
+    },
+    {
+      "tick": 110,
+      "sequence": 112,
+      "tSec": 1.8333333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 189.256386967635,
+        "y": 186.4434303372055
+      },
+      "gridVel": {
+        "x": -136.9457244312838,
+        "y": -581.8184162138181
+      }
+    },
+    {
+      "tick": 111,
+      "sequence": 113,
+      "tSec": 1.85,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 185.21110867492163,
+        "y": 175.96848858728367
+      },
+      "gridVel": {
+        "x": -242.71669756280176,
+        "y": -628.4965049953104
+      }
+    },
+    {
+      "tick": 112,
+      "sequence": 114,
+      "tSec": 1.8666666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 179.32125953732003,
+        "y": 164.95823644800618
+      },
+      "gridVel": {
+        "x": -353.39094825609607,
+        "y": -660.6151283566498
+      }
+    },
+    {
+      "tick": 113,
+      "sequence": 115,
+      "tSec": 1.8833333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 171.63343688890555,
+        "y": 153.65650183893354
+      },
+      "gridVel": {
+        "x": -461.2693589048689,
+        "y": -678.1040765443583
+      }
+    },
+    {
+      "tick": 114,
+      "sequence": 116,
+      "tSec": 1.9,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 162.32159124040484,
+        "y": 142.3013614697104
+      },
+      "gridVel": {
+        "x": -558.7107389100424,
+        "y": -681.3084221533882
+      }
+    },
+    {
+      "tick": 115,
+      "sequence": 117,
+      "tSec": 1.9166666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 151.6760993679692,
+        "y": 131.11870758807055
+      },
+      "gridVel": {
+        "x": -638.7295123461394,
+        "y": -670.9592328983911
+      }
+    },
+    {
+      "tick": 116,
+      "sequence": 118,
+      "tSec": 1.9333333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 140.0837205543683,
+        "y": 120.31651636191863
+      },
+      "gridVel": {
+        "x": -695.5427288160524,
+        "y": -648.1314735691151
+      }
+    },
+    {
+      "tick": 117,
+      "sequence": 119,
+      "tSec": 1.95,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 128.00000000000003,
+        "y": 110.08000000000006
+      },
+      "gridVel": {
+        "x": -725.023233262097,
+        "y": -614.1909817151145
+      }
+    },
+    {
+      "tick": 118,
+      "sequence": 120,
+      "tSec": 1.9666666666666666,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 115.91627944563172,
+        "y": 100.56778666888658
+      },
+      "gridVel": {
+        "x": -725.0232332620988,
+        "y": -570.7327998668084
+      }
+    },
+    {
+      "tick": 119,
+      "sequence": 121,
+      "tSec": 1.9833333333333334,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 104.32390063203096,
+        "y": 91.90922915119725
+      },
+      "gridVel": {
+        "x": -695.5427288160456,
+        "y": -519.5134510613599
+      }
+    },
+    {
+      "tick": 120,
+      "sequence": 122,
+      "tSec": 2,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 93.67840875959546,
+        "y": 84.20289677666129
+      },
+      "gridVel": {
+        "x": -638.7295123461299,
+        "y": -462.37994247215767
+      }
+    },
+    {
+      "tick": 121,
+      "sequence": 123,
+      "tSec": 2.0166666666666666,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 84.3665631110945,
+        "y": 77.51625733128255
+      },
+      "gridVel": {
+        "x": -558.7107389100578,
+        "y": -401.1983667227247
+      }
+    },
+    {
+      "tick": 122,
+      "sequence": 124,
+      "tSec": 2.033333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 76.67874046268003,
+        "y": 71.88650834357347
+      },
+      "gridVel": {
+        "x": -461.26935890486806,
+        "y": -337.7849392625447
+      }
+    },
+    {
+      "tick": 123,
+      "sequence": 125,
+      "tSec": 2.05,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 70.78889132507842,
+        "y": 67.32247226111193
+      },
+      "gridVel": {
+        "x": -353.39094825609607,
+        "y": -273.8421649476925
+      }
+    },
+    {
+      "tick": 124,
+      "sequence": 126,
+      "tSec": 2.066666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 66.74361303236503,
+        "y": 63.80742935685231
+      },
+      "gridVel": {
+        "x": -242.71669756280346,
+        "y": -210.90257425557695
+      }
+    },
+    {
+      "tick": 125,
+      "sequence": 127,
+      "tSec": 2.0833333333333335,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 64.4611842918437,
+        "y": 61.302727352752484
+      },
+      "gridVel": {
+        "x": -136.94572443128038,
+        "y": -150.28212024598957
+      }
+    },
+    {
+      "tick": 126,
+      "sequence": 128,
+      "tSec": 2.1,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 63.7406198289564,
+        "y": 59.75197908252211
+      },
+      "gridVel": {
+        "x": -43.23386777323776,
+        "y": -93.04489621382231
+      }
+    },
+    {
+      "tick": 127,
+      "sequence": 129,
+      "tSec": 2.1166666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 64.2800132657407,
+        "y": 59.085640099553544
+      },
+      "gridVel": {
+        "x": 32.363606207058524,
+        "y": -39.980338978114105
+      }
+    },
+    {
+      "tick": 128,
+      "sequence": 130,
+      "tSec": 2.1333333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 65.70270377591653,
+        "y": 59.22574769160238
+      },
+      "gridVel": {
+        "x": 85.36143061054958,
+        "y": 8.406455522930116
+      }
+    },
+    {
+      "tick": 129,
+      "sequence": 131,
+      "tSec": 2.15,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 67.58918520728852,
+        "y": 60.09060164111353
+      },
+      "gridVel": {
+        "x": 113.18888588231943,
+        "y": 51.89123697066904
+      }
+    },
+    {
+      "tick": 130,
+      "sequence": 132,
+      "tSec": 2.1666666666666665,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 69.51222395566688,
+        "y": 61.59917523581712
+      },
+      "gridVel": {
+        "x": 115.38232490270161,
+        "y": 90.51441568221549
+      }
+    },
+    {
+      "tick": 131,
+      "sequence": 133,
+      "tSec": 2.183333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 71.0723996309214,
+        "y": 63.675062073580264
+      },
+      "gridVel": {
+        "x": 93.61054051527077,
+        "y": 124.55321026578858
+      }
+    },
+    {
+      "tick": 132,
+      "sequence": 134,
+      "tSec": 2.2,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 71.93125038586325,
+        "y": 66.24978934029491
+      },
+      "gridVel": {
+        "x": 51.53104529651131,
+        "y": 154.48363600287877
+      }
+    },
+    {
+      "tick": 133,
+      "sequence": 135,
+      "tSec": 2.216666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 71.83939521475993,
+        "y": 69.26536036097585
+      },
+      "gridVel": {
+        "x": -5.511310266199132,
+        "y": 180.93426124085624
+      }
+    },
+    {
+      "tick": 134,
+      "sequence": 136,
+      "tSec": 2.2333333333333334,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 70.65740352451428,
+        "y": 72.67592693892314
+      },
+      "gridVel": {
+        "x": -70.91950141473916,
+        "y": 204.63399467683757
+      }
+    },
+    {
+      "tick": 135,
+      "sequence": 137,
+      "tSec": 2.25,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 68.36775640177578,
+        "y": 76.44853368569716
+      },
+      "gridVel": {
+        "x": -137.37882736431004,
+        "y": 226.356404806441
+      }
+    },
+    {
+      "tick": 136,
+      "sequence": 138,
+      "tSec": 2.2666666666666666,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 65.076948899608,
+        "y": 80.56292042577496
+      },
+      "gridVel": {
+        "x": -197.44845013006682,
+        "y": 246.8632044046683
+      }
+    },
+    {
+      "tick": 137,
+      "sequence": 139,
+      "tSec": 2.283333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 61.0075626766981,
+        "y": 85.01041296758305
+      },
+      "gridVel": {
+        "x": -244.1631733745939,
+        "y": 266.8495525084853
+      }
+    },
+    {
+      "tick": 138,
+      "sequence": 140,
+      "tSec": 2.3,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 56.48093183820963,
+        "y": 89.79197519080799
+      },
+      "gridVel": {
+        "x": -271.59785030930834,
+        "y": 286.8937333934963
+      }
+    },
+    {
+      "tick": 139,
+      "sequence": 141,
+      "tSec": 2.316666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 51.89176918124422,
+        "y": 94.91553469955738
+      },
+      "gridVel": {
+        "x": -275.34975941792436,
+        "y": 307.4135705249637
+      }
+    },
+    {
+      "tick": 140,
+      "sequence": 142,
+      "tSec": 2.3333333333333335,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 47.67675645240096,
+        "y": 100.39272856487929
+      },
+      "gridVel": {
+        "x": -252.90076373059577,
+        "y": 328.6316319193145
+      }
+    },
+    {
+      "tick": 141,
+      "sequence": 143,
+      "tSec": 2.35,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 44.27958041702912,
+        "y": 106.23524347138778
+      },
+      "gridVel": {
+        "x": -203.8305621223101,
+        "y": 350.55089439050903
+      }
+    },
+    {
+      "tick": 142,
+      "sequence": 144,
+      "tSec": 2.3666666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 42.115178749443466,
+        "y": 112.45094470456158
+      },
+      "gridVel": {
+        "x": -129.86410005513946,
+        "y": 372.9420739904282
+      }
+    },
+    {
+      "tick": 143,
+      "sequence": 145,
+      "tSec": 2.3833333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 41.53602368616161,
+        "y": 119.03999999999982
+      },
+      "gridVel": {
+        "x": -34.749303796911164,
+        "y": 395.3433177262946
+      }
+    },
+    {
+      "tick": 144,
+      "sequence": 146,
+      "tSec": 2.4,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 42.80311198179389,
+        "y": 125.99120681084088
+      },
+      "gridVel": {
+        "x": 76.02529773793663,
+        "y": 417.07240865046344
+      }
+    },
+    {
+      "tick": 145,
+      "sequence": 147,
+      "tSec": 2.4166666666666665,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 46.063959546803574,
+        "y": 133.278724898246
+      },
+      "gridVel": {
+        "x": 195.650853900581,
+        "y": 437.2510852443071
+      }
+    },
+    {
+      "tick": 146,
+      "sequence": 148,
+      "tSec": 2.433333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 51.33934744771733,
+        "y": 140.85940055830656
+      },
+      "gridVel": {
+        "x": 316.5232740548254,
+        "y": 454.84053960363383
+      }
+    },
+    {
+      "tick": 147,
+      "sequence": 149,
+      "tSec": 2.45,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 58.51987626850849,
+        "y": 148.67084488555085
+      },
+      "gridVel": {
+        "x": 430.83172924746964,
+        "y": 468.6866596346573
+      }
+    },
+    {
+      "tick": 148,
+      "sequence": 150,
+      "tSec": 2.466666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 67.37261261788073,
+        "y": 156.6303972049818
+      },
+      "gridVel": {
+        "x": 531.1641809623346,
+        "y": 477.57313916585645
+      }
+    },
+    {
+      "tick": 149,
+      "sequence": 151,
+      "tSec": 2.4833333333333334,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 77.55731586856344,
+        "y": 164.63506745661462
+      },
+      "gridVel": {
+        "x": 611.0821950409621,
+        "y": 480.28021509796986
+      }
+    },
+    {
+      "tick": 150,
+      "sequence": 152,
+      "tSec": 2.5,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 88.65097785497755,
+        "y": 172.5625094212539
+      },
+      "gridVel": {
+        "x": 665.6197191848471,
+        "y": 475.64651787835714
+      }
+    },
+    {
+      "tick": 151,
+      "sequence": 153,
+      "tSec": 2.5166666666666666,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 100.17875287347125,
+        "y": 180.27303196106354
+      },
+      "gridVel": {
+        "x": 691.666501109622,
+        "y": 462.63135238857785
+      }
+    },
+    {
+      "tick": 152,
+      "sequence": 154,
+      "tSec": 2.533333333333333,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 111.64885166944957,
+        "y": 187.6126097651097
+      },
+      "gridVel": {
+        "x": 688.205927758699,
+        "y": 440.3746682427703
+      }
+    },
+    {
+      "tick": 153,
+      "sequence": 155,
+      "tSec": 2.55,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 122.588660922911,
+        "y": 194.41681033936695
+      },
+      "gridVel": {
+        "x": 656.3885552076861,
+        "y": 408.2520344554342
+      }
+    },
+    {
+      "tick": 154,
+      "sequence": 156,
+      "tSec": 2.566666666666667,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 132.57925370306512,
+        "y": 200.51551203484965
+      },
+      "gridVel": {
+        "x": 599.435566809247,
+        "y": 365.92210172896216
+      }
+    },
+    {
+      "tick": 155,
+      "sequence": 157,
+      "tSec": 2.5833333333333335,
+      "kind": "control",
+      "active": true,
+      "strokeStart": false,
+      "gridPos": {
+        "x": 141.28558403285112,
+        "y": 205.73825053364587
+      },
+      "gridVel": {
+        "x": 522.3798197871599,
+        "y": 313.3643099277731
+      }
+    }
+  ]
+}
