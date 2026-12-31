@@ -94,19 +94,26 @@ test("stagedAssetIntegrity verifies clean, warm and repaired caches", () => {
       Buffer.from([i, 42]),
     );
   put(`${dir}/hand_landmarker.task`, Buffer.from([2, 43]));
-  expect(stage().stdout).toContain("download");
+  const repaired = stage();
+  expect(repaired.status, repaired.stderr).toBe(0);
+  expect(repaired.stdout).toContain("download");
   expect(readFileSync(resolve(cwd, dir, "hand_landmarker.task"))).toEqual(
     Buffer.from([2, 42]),
   );
 });
+function rejected(model = 42, corrupt = "") {
+  const result = stage(model, corrupt);
+  expect(result.status, result.stderr).toBeGreaterThan(0);
+  return result;
+}
 for (const [i, p] of manifest.entries()) {
   test(`reject changed source and destination ${p.name}`, () => {
     if (i < 2) put(`${pkg}/wasm/${p.name}`, Buffer.from([i, 43]));
-    expect(stage(43).stderr).toContain(
+    expect(rejected(43).stderr).toContain(
       `Source checksum mismatch for ${p.name}`,
     );
     if (i < 2) put(`${pkg}/wasm/${p.name}`, Buffer.from([i, 42]));
-    expect(stage(42, p.name).stderr).toContain(
+    expect(rejected(42, p.name).stderr).toContain(
       `Staged checksum mismatch for ${p.name}`,
     );
     expect(readdirSync(resolve(cwd, dir))).toEqual([]);
@@ -115,9 +122,9 @@ for (const [i, p] of manifest.entries()) {
 test("reject missing and truncated sources", () => {
   const path = `${pkg}/wasm/vision_wasm_module_internal.js`;
   put(path, "");
-  expect(stage().stderr).toContain("Source checksum mismatch");
+  expect(rejected().stderr).toContain("Source checksum mismatch");
   rmSync(resolve(cwd, path));
-  expect(stage().stderr).toContain("ENOENT");
+  expect(rejected().stderr).toContain("ENOENT");
 });
 test("reject missing, repeated, stale and malformed pins before downloading", () => {
   for (const entries of [
@@ -131,7 +138,7 @@ test("reject missing, repeated, stale and malformed pins before downloading", ()
     ].map((change) => [{ ...manifest[0], ...change }, ...manifest.slice(1)]),
   ]) {
     put("scripts/tracking-assets.json", JSON.stringify(entries));
-    const result = stage();
+    const result = rejected();
     expect(result.stderr).toContain("Invalid tracking manifest");
     expect(result.stderr).not.toContain("PRIVATE_INPUT");
     expect(result.stdout).toBe("");
@@ -143,11 +150,13 @@ test("reject a stale installed package even with matching manifest pins", () => 
     "package-lock.json",
     JSON.stringify({ packages: { [pkg]: { version: "0.0.0" } } }),
   );
-  expect(stage().stderr).toContain("MediaPipe version differs from lockfile");
+  expect(rejected().stderr).toContain(
+    "MediaPipe version differs from lockfile",
+  );
 });
 test("a corrupt cache cannot hide a failed replacement", () => {
   put(`${dir}/hand_landmarker.task`, Buffer.from([2, 43]));
-  const result = stage(43);
+  const result = rejected(43);
   expect(result.stderr).toContain(
     "Source checksum mismatch for hand_landmarker.task",
   );
