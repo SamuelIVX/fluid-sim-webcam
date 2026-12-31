@@ -22,23 +22,22 @@ export type Variant = "baseline" | "quality" | "batch";
 const size = 2048;
 const selected = [39, 99, 159];
 
-async function candidate(
+async function batched(
   canvas: HTMLCanvasElement,
   file: Sink,
   signal: AbortSignal,
-  variant: Variant,
 ): Promise<Frames> {
-  const width = variant === "batch" ? 4 : 1;
+  const width = 3; // Spec 06 caps submitted but unconsumed frames.
   const config: VideoEncoderConfig = {
     width: size,
     height: size,
     codec: "vp09.00.51.08",
     framerate: 60,
     bitrate: 12000000,
-    latencyMode: variant === "quality" ? "quality" : "realtime",
+    latencyMode: "realtime",
   };
   if (!(await VideoEncoder.isConfigSupported(config)).supported)
-    throw new Error(`Unsupported ${variant}`);
+    throw new Error("Unsupported VP9 batch");
   const source = new EncodedVideoPacketSource("vp9");
   const output = new Output({
     format: new WebMOutputFormat(),
@@ -150,6 +149,13 @@ export async function exportStudy(
   const references = new Map<number, ImageData>();
   const ctx = surface(size);
   const encode = VideoEncoder.prototype.encode;
+  const configure = VideoEncoder.prototype.configure;
+  // Change only the encoder hint on the shipped one-frame path.
+  if (variant === "quality") {
+    VideoEncoder.prototype.configure = function (config) {
+      configure.call(this, { ...config, latencyMode: "quality" });
+    };
+  }
   let submitted = 0,
     closed = false;
   const encoders = new Set<VideoEncoder>();
@@ -186,9 +192,9 @@ export async function exportStudy(
         options,
         async (grid) => {
           const writer =
-            variant === "baseline"
+            variant !== "batch"
               ? await video(canvas, grid, sink, abort.signal)
-              : await candidate(canvas, sink, abort.signal, variant);
+              : await batched(canvas, sink, abort.signal);
           return {
             ...writer,
             async write(tick, time, duration) {
@@ -261,6 +267,8 @@ export async function exportStudy(
       if (errors.length !== 3) throw new Error("Missing reference frames");
       return {
         variant,
+        frameLimit: variant === "batch" ? 3 : 1,
+        size,
         renderMs,
         bytes: blob.size,
         frames,
@@ -273,6 +281,7 @@ export async function exportStudy(
       input.dispose();
     }
   } finally {
+    VideoEncoder.prototype.configure = configure;
     VideoEncoder.prototype.encode = encode;
     await file.abort().catch(() => {});
     await root.removeEntry(name);
