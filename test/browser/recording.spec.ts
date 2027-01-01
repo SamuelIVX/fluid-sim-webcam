@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test as base, expect, type Page } from "@playwright/test";
 import { unzipSync } from "fflate";
 import { validated } from "../../src/record/serialize";
+import { swarmDefaults } from "../../src/sim/modes/swarm";
 import { clip } from "../record/fixture";
 import { watchPolicy } from "./policy";
 
@@ -316,6 +317,25 @@ test("a failed additive probe disables only Physarum and explains why", async ({
   await expect(page.locator("#preset")).toBeVisible();
   await page.locator("#simulation").selectOption("fluid");
   await expect(page.locator("#ink")).toBeVisible();
+
+  const mixed = clip();
+  mixed.schemaVersion = 3;
+  mixed.events.push({
+    kind: "mode",
+    tick: 1,
+    tSec: 1 / 60,
+    sequence: 1,
+    mode: "physarum",
+    seed: 17,
+    params: { ...swarmDefaults, count: 4096 },
+  });
+  await page.locator("#session > summary").click();
+  await load(page, mixed);
+  await page.locator("#replay").click();
+  await expect(page.locator("#session-status")).toContainText(
+    "Cannot render physarum",
+  );
+  expect(await download(page, "#save")).toEqual(mixed);
 });
 test("a Fluid recording switched into Physarum reopens as version 3", async ({
   page,
