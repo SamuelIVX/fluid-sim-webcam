@@ -22,7 +22,7 @@ Live mode availability follows actual rendering probes. Offline playback preserv
 
 1. WHEN initializing or restoring graphics, THE SYSTEM SHALL report context, float draw support, pressure precision, texture and application limits, additive blending and per-mode support.
 2. WHEN inspecting export or camera capabilities, THE SYSTEM SHALL report current encoder configuration support, streaming file picker and camera API availability without requesting permission.
-3. WHEN an active mode becomes unsupported on a usable context, THE SYSTEM SHALL preserve motion, cancel conflicting work and select a verified compatible mode automatically.
+3. WHEN an active mode becomes unsupported on a usable context, THE SYSTEM SHALL preserve motion, cancel interruptible work, preserve any pending file close outcome and select a verified compatible mode automatically.
 4. WHEN graphics are lost, THE SYSTEM SHALL suspend work and await restoration before rebuilding resources and rechecking the requested mode.
 5. WHEN no compatible mode remains, THE SYSTEM SHALL keep the page and clip accessible with Save JSON, retry when possible and explicit CPU navigation.
 6. WHEN status changes, THE SYSTEM SHALL expose the reason, active mode and any precision change or tank reset in an accessible status region.
@@ -36,9 +36,10 @@ Live mode availability follows actual rendering probes. Offline playback preserv
 
 ## Acceptance Criteria
 
-- **R1, R3, F1** — Simulate an available float-blend extension and failed R32F addition. Physarum disables with its reason, Fluid runs and the supported modes remain selectable. Verify the R16F pressure fallback warning.
+- **R1, R3, F1** — With successful R32F pressure allocation and an available float-blend extension, fail the additive draw probe. Physarum disables with its reason, Fluid retains R32F without a pressure warning and the other supported modes remain selectable.
+- **R1, R6, F1** — In a separate run, pass the additive probe and fail only the R32F pressure pair allocation. Verify Fluid runs with R16F, the fallback warning appears once and Physarum remains available.
 - **R2, F3** — Deny codec and picker separately. JSON and local replay remain usable with sufficient graphics. Count zero camera prompts, automatic downloads or outgoing device reports.
-- **R3–R5, F2–F4** — Trigger failures with zero and multiple completed ticks, a pending stroke, unsaved prior motion and a slow export. Verify the saved clip, aborted job, one attempt per candidate, no stale selection and no page navigation. Repeat across two context restorations.
+- **R3–R5, F2–F4** — Trigger failures with zero and multiple completed ticks, a pending stroke, unsaved prior motion and a slow export before file close. Verify the saved clip, aborted job, one attempt per candidate, no stale selection and no page navigation. Repeat across two context restorations.
 - **R6** — Check keyboard navigation, visible focus and announced fallback reason under reduced motion and at 200% zoom.
 
 ## Refactor Baseline & Rollback
@@ -64,8 +65,8 @@ Use the existing unsaved-work warning for explicit CPU navigation. Do not mark a
 
 ## Tests
 
-- `capabilityStates (R1–R2, F1, F3)`, `fallbackOrder (R3, F4)`, `preserveMotionOnLoss (R3–R5, F2)`, `accessibleRecovery (R5–R6)`.
-- Mutants to kill — accept extension presence alone, reuse a stale result, overwrite saved motion with an empty clip, loop back to the failed mode or initiate navigation.
+- `capabilityStates (R1–R2, F1, F3)`, `pressureFallbackOnly (R1, R6, F1)`, `fallbackOrder (R3, F4)`, `preserveMotionOnLoss (R3–R5, F2)`, `accessibleRecovery (R5–R6)`.
+- Mutants to kill — infer pressure precision from blending, accept extension presence alone, reuse a stale result, overwrite saved motion with an empty clip, loop back to the failed mode or initiate navigation.
 
 ## Constraints
 
