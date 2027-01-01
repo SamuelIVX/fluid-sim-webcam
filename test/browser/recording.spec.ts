@@ -603,3 +603,47 @@ for (const format of ["png", "webm"]) {
     }
   });
 }
+
+for (const rejectClose of [false, true]) {
+  test(`contextLossDuringClose reports ${rejectClose ? "save error" : "success"}`, async ({
+    page,
+  }) => {
+    await page.evaluate((fail) => {
+      const state = document.body.dataset;
+      Object.defineProperty(window, "showSaveFilePicker", {
+        value: async () => ({
+          createWritable: async () => ({
+            async write() {},
+            async close() {
+              state.closes = String(Number(state.closes ?? 0) + 1);
+              await new Promise<void>((resolve) =>
+                window.addEventListener("settle-close", () => resolve(), {
+                  once: true,
+                }),
+              );
+              if (fail) throw new DOMException("Disk full", "AbortError");
+            },
+            async abort() {
+              state.aborted = "true";
+            },
+          }),
+        }),
+      });
+    }, rejectClose);
+    await load(page, clip(4));
+    await page.locator("#webm").click();
+    const body = page.locator("body");
+    await expect(body).toHaveAttribute("data-closes", "1");
+    await page.locator("#screen canvas").dispatchEvent("webglcontextlost");
+    await expect(page.locator("#cancel")).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#playback")).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event("settle-close")));
+    await expect(page.locator("#session-status")).toContainText(
+      rejectClose ? "Disk full" : "Export complete.",
+    );
+    await expect(body).not.toHaveAttribute("data-aborted", "true");
+    await expect(body).toHaveAttribute("data-closes", "1");
+    await expect(page.locator("#cancel")).toBeEnabled();
+  });
+}
