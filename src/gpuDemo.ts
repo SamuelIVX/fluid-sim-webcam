@@ -4,6 +4,8 @@ import { DeviceSupport } from "./app/deviceSupport";
 import { FluidApp } from "./app/FluidApp";
 import { ModeHost } from "./app/ModeHost";
 import { motionPreference } from "./app/motionPreference";
+import { storage } from "./app/performance";
+import { performancePanel } from "./app/performancePanel";
 import { candidates, GraphicsUnavailable } from "./capabilities";
 import { parity } from "./common/params";
 import { sessionPanel } from "./record/panel";
@@ -162,7 +164,33 @@ function select(use: boolean, ms: number) {
   hand.textContent = use ? "Use pointer" : "Use hand";
   app?.source(ms, use ? "camera" : "pointer");
 }
-trackingPanel({
+const monitor = performancePanel(() => {
+  const id = ready ? simulation.value : "";
+  const settings = ready ? app.settings : undefined;
+
+  return {
+    backend: "WebGL2",
+    mode: ready ? (simulation.selectedOptions[0]?.text ?? id) : "Unavailable",
+    grid: n,
+    precision:
+      id === "fluid"
+        ? `Jacobi · ${element("pressure-support").textContent} pressure`
+        : id === "grayscott"
+          ? "RG16F"
+          : id === "physarum"
+            ? "R32F"
+            : id === "lsystem"
+              ? "Float32"
+              : "Unavailable",
+    capabilities: `Float targets · ${element("float-support").dataset.state}. Blending · ${element("blend-support").dataset.state}.`,
+    storageBytes: ready
+      ? storage(n, id === "physarum") + 16 * canvas.width * canvas.height
+      : null,
+    sweeps: settings && "iters" in settings ? settings.iters : undefined,
+    agents: settings && "count" in settings ? settings.count : undefined,
+  };
+});
+trackingPanel(() => monitor.current, {
   start() {
     automatic = true;
     hand.hidden = false;
@@ -208,6 +236,7 @@ let busy = false;
 const sessions = sessionPanel(registry, {
   canvas,
   failures: support.failures,
+  metrics: () => monitor.current,
   grid: () => n,
   physarum: () => app.host.id === "physarum",
   fresh() {
@@ -221,6 +250,7 @@ const sessions = sessionPanel(registry, {
   },
 });
 function sync() {
+  monitor.reset();
   app?.suspend(!ready || paused || busy || document.hidden, performance.now());
   preset.disabled = pause.disabled = !ready;
   simulation.disabled =
@@ -273,7 +303,7 @@ function frame(ms: number) {
   if (ready && !busy && !paused && !document.hidden) {
     try {
       const before = app.host.tick;
-      app.frame(ms);
+      app.frame(ms, monitor.current);
       if (before !== app.host.tick) tick.textContent = `Tick ${app.host.tick}`;
     } catch (error) {
       runtimeFailure(error);

@@ -1,11 +1,12 @@
 // The live tank is paused during preview and export. Only explicit downloads leave memory.
 import { report } from "../app/deviceSupport";
+import { download } from "../app/download";
 import type { FluidApp } from "../app/FluidApp";
+import { exportRate, type Metrics } from "../app/performance";
 import { capability } from "../capabilities";
 import type { Registry } from "../sim/registry";
 import { diagnostics } from "./diagnostics";
 import { playbackFactory } from "./fluid";
-import { checkFileSize } from "./limits";
 import { png, video, vp9Config } from "./media";
 import {
   type OfflineOpts,
@@ -24,15 +25,6 @@ function get<T extends HTMLElement = HTMLElement>(id: string) {
   if (!el) throw new Error(id);
   return el as T;
 }
-function download(json: string, name: string) {
-  const link = document.createElement("a");
-  const blob = new Blob([json], { type: "application/json" });
-  checkFileSize(blob.size);
-  link.href = URL.createObjectURL(blob);
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-}
 type Picker = (opts: {
   suggestedName: string;
 }) => Promise<FileSystemFileHandle>;
@@ -43,6 +35,7 @@ export function sessionPanel(
     fresh: () => FluidApp;
     canvas: HTMLCanvasElement;
     grid: () => number;
+    metrics: () => Metrics | undefined;
     physarum: () => boolean;
     pause: (busy: boolean) => void;
   },
@@ -53,6 +46,7 @@ export function sessionPanel(
   const tools = get("clip-tools"),
     status = get("session-status"),
     dialog = get<HTMLDialogElement>("playback"),
+    rate = get("export-rate"),
     progress = get("progress");
   const gl = () => live.canvas.getContext("webgl2");
   let ready = false;
@@ -315,6 +309,35 @@ export function sessionPanel(
       dialog.showModal();
       get("screen").replaceChildren(canvas);
       let start = 0;
+      let exportWindow: Metrics | undefined;
+      let baseline = 0;
+      let exportStart = 0;
+      let lastRate = -Infinity;
+      function updateRate(done: number) {
+        const metrics = live.metrics();
+        if (metrics !== exportWindow) {
+          exportWindow = metrics;
+          rate.textContent = metrics ? "Rate and ETA unavailable" : "";
+          if (metrics) {
+            baseline = done;
+            exportStart = performance.now();
+            lastRate = -Infinity;
+          }
+          return;
+        }
+        if (!metrics) return;
+        const now = performance.now();
+        if (now - lastRate < 250) return;
+        const estimate = exportRate(
+          done - baseline,
+          clip.totalTicks - baseline,
+          now - exportStart,
+        );
+        if (estimate) {
+          lastRate = now;
+          rate.textContent = `${estimate.framesPerSecond.toFixed(1)} frames/s · ${Math.ceil(estimate.remainingSeconds)} s remaining`;
+        }
+      }
       await renderer.render(
         playbackFactory(registry, canvas, controller),
         clip,
@@ -348,6 +371,7 @@ export function sessionPanel(
             abort();
             signal.throwIfAborted();
           }
+          updateRate(0);
           if (output !== "webm") return png(canvas, file, signal);
           return video(
             canvas,
@@ -360,6 +384,7 @@ export function sessionPanel(
                 controller.signal.removeEventListener("abort", relay);
                 committing = true;
                 cancelButton.disabled = true;
+                rate.textContent = "";
                 progress.textContent = "Saving…";
                 return file.close();
               },
@@ -369,6 +394,7 @@ export function sessionPanel(
         },
         signal,
         (done) => {
+          if (!preview) updateRate(done);
           progress.textContent = `${done} / ${clip.totalTicks} frames`;
         },
       );
@@ -385,6 +411,7 @@ export function sessionPanel(
       controller.signal.removeEventListener("abort", relay);
       cancelButton.disabled = false;
       signal.removeEventListener("abort", abort);
+      rate.textContent = "";
       dialog.close();
       get("screen").replaceChildren();
       if (playback) playback.width = playback.height = 1;

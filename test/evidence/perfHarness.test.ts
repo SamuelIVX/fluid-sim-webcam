@@ -139,6 +139,8 @@ test("unidentifiedRun requires device details, seed or verified fixed digest", (
     "Unknown",
     "SwiftShader",
     "llvmpipe",
+    "ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11)",
+    "Microsoft WARP",
     "unavailable",
     "WebGL Renderer",
   ])

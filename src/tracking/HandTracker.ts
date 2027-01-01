@@ -68,13 +68,20 @@ export class HandTracker {
           return;
         }
         if (data.type === "result") {
-          session.queue?.result(data.timestampMs, data.landmarks);
+          session.queue?.result(
+            data.timestampMs,
+            data.landmarks,
+            data.inferenceMs,
+          );
           return;
         }
         if (data.type !== "ready" || session.queue) return;
         clearTimeout(session.startup);
         const queue = new InferenceQueue(
-          (frame) => worker.postMessage(frame, [frame.image]),
+          (frame) => {
+            if (this.events.measuring?.()) frame.measure = true;
+            worker.postMessage(frame, [frame.image]);
+          },
           { ...this.events, onError: fail, onFrame: this.onFrame },
         );
         session.queue = queue;

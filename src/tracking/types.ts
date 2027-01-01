@@ -9,6 +9,7 @@ export interface Hand {
   landmarks: Landmark[];
 }
 export interface HandFrame {
+  inferenceMs?: number;
   timestampMs: number;
   hands: Hand[];
   mirrored: boolean;
@@ -18,10 +19,20 @@ export interface HandTrackerEvents {
   onFrame: (frame: HandFrame) => void;
   onInactive: () => void;
   onError: (message: string) => void;
+  measuring?: () => boolean;
   onReady: () => void;
 }
-export type RequestFrame = { image: ImageBitmap; timestampMs: number };
+export type RequestFrame = {
+  measure?: boolean;
+  image: ImageBitmap;
+  timestampMs: number;
+};
 export type Result =
   | { type: "ready" }
   | { type: "error" }
-  | { type: "result"; timestampMs: number; landmarks: Landmark[][] };
+  | {
+      type: "result";
+      inferenceMs?: number;
+      timestampMs: number;
+      landmarks: Landmark[][];
+    };

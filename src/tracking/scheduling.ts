@@ -64,7 +64,7 @@ export class InferenceQueue {
       this.events.onError("Unable to send the camera frame.");
     }
   }
-  result(timestampMs: number, landmarks: Landmark[][]) {
+  result(timestampMs: number, landmarks: Landmark[][], inferenceMs?: number) {
     if (this.stopped || timestampMs !== this.active) return;
     clearTimeout(this.deadline);
     this.active = undefined;
@@ -72,6 +72,7 @@ export class InferenceQueue {
       const frame = this.identities.frame(timestampMs, landmarks, this.lost);
       this.lost = false;
       this.armLoss();
+      if (inferenceMs !== undefined) frame.inferenceMs = inferenceMs;
       this.events.onFrame(frame);
     }
     if (this.pending) {

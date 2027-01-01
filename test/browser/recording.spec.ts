@@ -143,15 +143,62 @@ test("abortExport discards pending PNG writes on cancellation", async ({
       }),
     });
   });
+  await page.locator("#performance summary").click();
   await load(page, clip(120));
   await page.locator("#png").click();
   const body = page.locator("body");
   await expect(body).toHaveAttribute("data-written", "true");
+  await expect(page.locator("#export-rate")).toHaveText(
+    "Rate and ETA unavailable",
+  );
   await page.locator("#cancel").click();
+  await expect(page.locator("#export-rate")).toBeEmpty();
   await expect(body).toHaveAttribute("data-aborted", "true");
   await expect(page.locator("#session-status")).toHaveText("Cancelled.");
   await expect(body).not.toHaveAttribute("data-closed", "true");
 });
+test("export timing starts on return when the file opened in a hidden tab", async ({
+  page,
+}) => {
+  await page.locator("#performance summary").click();
+  await load(page, clip(4));
+  await page.evaluate(() => {
+    function visibility(hidden: boolean) {
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        value: hidden,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }
+    Object.defineProperty(window, "showSaveFilePicker", {
+      value: async () => ({
+        async createWritable() {
+          visibility(true);
+          return {
+            async write() {
+              const progress = document.querySelector("#progress")?.textContent;
+              if (document.hidden && progress === "1 / 4 frames")
+                visibility(false);
+              // Hold the last frame so the estimate remains visible until cancellation.
+              if (progress === "3 / 4 frames")
+                await new Promise<void>(() => {});
+            },
+            async abort() {},
+            async close() {},
+          };
+        },
+      }),
+    });
+  });
+  await page.locator("#png").click();
+  await expect(page.locator("#progress")).toHaveText("3 / 4 frames");
+  await expect(page.locator("#export-rate")).toHaveText(
+    /^\d+\.\d frames\/s · \d+ s remaining$/,
+  );
+  await page.locator("#cancel").click();
+  await expect(page.locator("#export-rate")).toBeEmpty();
+});
+
 test("repeated replay preserves the live context and keyboard focus", async ({
   page,
 }) => {
@@ -778,6 +825,7 @@ test("preserveMotionOnLoss keeps a previous unsaved clip and rechecks support tw
 test("a failed mode switch seals only completed ticks before automatic fallback", async ({
   page,
 }) => {
+  await page.locator("#performance summary").click();
   await page.locator("#simulation").selectOption("grayscott");
   await page.locator("#pause").click();
   await page.locator("#record").click();

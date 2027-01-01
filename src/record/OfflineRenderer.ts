@@ -1,4 +1,5 @@
 // One isolated simulation per mode, one awaited output per recorded tick.
+import { storage } from "../app/performance";
 import { exportLimit } from "../capabilities";
 import type { GridConfig } from "../gpu/steps";
 import type { ControlSample } from "../tracking/InputPipeline";
@@ -60,10 +61,6 @@ export function plan(
       );
   }
   const pixels = grid.canvasW * grid.canvasH;
-  // Pairs for velocity, dye and pressure plus divergence. Reserve 4 RGBA buffers per canvas.
-  // A swarm can retain two buffers of two million vec3s after decreasing the count.
-  const storage = (n: number, agents = false) =>
-    agents ? Math.max(40 * n * n, 12 * n * n + 48000000) : 40 * n * n;
   const bytes =
     storage(grid.simN, includesMode(r, "physarum")) +
     storage(live.simN, live.physarum) +

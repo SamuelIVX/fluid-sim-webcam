@@ -3,6 +3,9 @@ export default {
   mutate: [
     "src/**/*.ts",
     "!src/main.ts",
+    // Browser coverage for the disclosure, graph and native JSON download.
+    "!src/app/performancePanel.ts",
+    "!src/app/download.ts",
     // Browser tests exercise the camera panel and the native detector in its worker.
     "!src/trackingPanel.ts",
     "!src/tracking/inference.worker.ts",

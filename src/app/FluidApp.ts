@@ -16,6 +16,7 @@ import type { GridConfig } from "../sim/Simulation";
 import { type ControlSample, InputPipeline } from "../tracking/InputPipeline";
 import type { HandFrame } from "../tracking/types";
 import type { ModeHost } from "./ModeHost";
+import type { Metrics } from "./performance";
 import type { SplatConfig } from "./SplatController";
 
 interface Hooks {
@@ -158,6 +159,8 @@ export class FluidApp {
     this.input.reset(ms);
     this.breakStroke(0);
   }
+  private captureMs?: number;
+  private measuring = false;
   private step = (tick: number) => {
     const controls: ControlSample[] = [];
     const pending: ControlSample[] = [];
@@ -197,17 +200,24 @@ export class FluidApp {
       }
       this.restart = false;
       if (this.recorder.active) this.recorder.ingest(control);
+      // Before rebasing, camera samples use the main-thread video callback clock.
+      if (sample.landmarks && this.measuring)
+        this.captureMs = sample.tSec * 1000;
       this.hooks.accepted?.(tick, control);
     }
     this.queue = pending;
     this.host.step(parity.dt, controls, this.params);
     this.recorder.complete();
   };
-  frame(ms: number) {
+  frame(ms: number, metrics?: Metrics) {
     if (this.paused) return;
+    this.measuring = !!metrics;
+    this.captureMs = undefined;
+    let skipped = 0;
     this.origin ??= ms / 1000 - this.clock.tick / 60;
     const before = this.clock.tick;
     this.clock.advance(ms, this.step, (dropped) => {
+      skipped = dropped;
       this.origin = (this.origin ?? 0) + dropped / 60;
       // Drop only the expired intervals. A slow renderer can overrun every
       // frame, even when a pointer or detector just delivered a fresh point.
@@ -215,6 +225,11 @@ export class FluidApp {
       this.queue = this.queue.filter((sample) => sample.tSec >= this.cutoffSec);
       this.breakStroke(dropped);
     });
-    if (before !== this.clock.tick) this.host.render();
+    if (before !== this.clock.tick) {
+      this.host.render();
+      if (this.captureMs !== undefined)
+        metrics?.submit(this.captureMs, performance.now());
+    }
+    metrics?.frame(ms, this.clock.tick - before, skipped);
   }
 }

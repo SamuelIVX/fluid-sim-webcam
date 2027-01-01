@@ -7,7 +7,7 @@ Let users inspect frame cadence, simulation load, tracking and export progress d
 ## Scope
 
 - Package / Module: `fluid-sim-webcam` / live timing and local presentation.
-- Modifies: `index.html`, `gpu.html`, `src/style.css`, `src/main.ts`, `src/gpuDemo.ts`, `src/app/FluidApp.ts`, `src/tracking/inference.worker.ts`, `src/tracking/types.ts`, `src/tracking/HandTracker.ts`, `src/record/panel.ts` and `src/evidence/perfHarness.ts`. Add `src/app/performance.ts`, `test/app/performance.test.ts` and `test/browser/performance.spec.ts`.
+- Modifies: `index.html`, `gpu.html`, `src/style.css`, `src/main.ts`, `src/gpuDemo.ts`, `src/app/FluidApp.ts`, `src/tracking/inference.worker.ts`, `src/tracking/types.ts`, `src/tracking/HandTracker.ts`, `src/record/panel.ts` and `src/evidence/perfHarness.ts`. Share the browser panel and download helper in `src/app/`, pass optional timing through `src/trackingPanel.ts` and `src/tracking/scheduling.ts`, and reuse the storage calculation from `src/record/OfflineRenderer.ts`. Add `src/app/performance.ts`, `test/app/performance.test.ts` and `test/browser/performance.spec.ts`.
 - Off-limits: solver passes (01–02), scheduling policy (03), recorded events and diagnostic wrappers (06, 13), adaptive controls (27).
 
 ## Non-Goals
@@ -59,12 +59,24 @@ Compute export frames per active second and remaining frames divided by that pos
 
 - [verified] `FluidApp` exposes dropped-tick discontinuities. The existing motion diagnostics wrapper contains a recording and explicitly supplied device details.
 - [verified] The evidence harness separates tracking timings from physical response measurements.
-- [unverified] Browser timer availability and live instrumentation overhead require measurement.
+- [verified] CPU and WebGL2 expose local aggregates while Performance is open. The observer parity fixture compares recordings, full velocity and dye fields, draws and readbacks at the same tick inputs.
+- [verified] Apple M4, Chrome via ANGLE Metal. Run `GPU_HARDWARE=1 PERFORMANCE_BUDGET=1 npm run test:gpu -- -g 'observerParity|tickAssignment'`. Each arm uses the Spec 11 display fixture (512² grid, 1920 × 1080 display, 60 warmups and 300 completed intervals). The initial paired median overhead was 0%. After adjusting the chart spacing and renderer checks, the final repeat measured −2%. Both passed the 5% budget. The small negative difference is consistent with run-to-run variation. This measures the observer on that workload only.
+
+- [unverified] Other hardware and browser combinations remain open. Live metrics omit optional GPU timing. The benchmark uses the existing completion fence.
 
 ## Tests
 
 - `rollingCadence (R1, F1–F2)`, `workloadMetrics (R2–R3, F3)`, `visibilityReset (R4)`, `privateSummary (R5)`, `observerParity (R6)`.
 - Mutants to kill — retain a 301st sample, sort the live ring, include a hidden interval, divide by zero, leak a frame or refresh at display frequency.
+
+| Order | Closed median (ms) | Open median (ms) | Change |
+| --- | ---: | ---: | ---: |
+| Closed then open | 5.0 | 5.0 | 0% |
+| Open then closed | 5.0 | 5.0 | 0% |
+| Closed then open | 5.0 | 5.1 | +2% |
+| Repeat · closed then open | 5.0 | 4.8 | −4% |
+| Repeat · open then closed | 5.0 | 4.9 | −2% |
+| Repeat · closed then open | 4.8 | 4.8 | 0% |
 
 ## Constraints
 

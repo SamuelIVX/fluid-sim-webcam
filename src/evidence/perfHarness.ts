@@ -1,4 +1,5 @@
 // Time completed ticks, including synchronization but excluding diagnostic snapshots.
+import { stats } from "../app/performance";
 import {
   benchmarkInput,
   type EventInput,
@@ -24,6 +25,15 @@ export interface Machine {
   driver: string;
   browser: string;
 }
+// Reject masked adapters and known software renderers in physical GPU reports.
+export function eligibleRenderer(renderer: string) {
+  return (
+    !!renderer.trim() &&
+    !/masked|unknown|swiftshader|llvmpipe|microsoft basic render driver|\bwarp\b|unavailable|^webgl/i.test(
+      renderer,
+    )
+  );
+}
 export function identified(
   machine: Machine,
   source: Source,
@@ -44,10 +54,7 @@ export function identified(
     source.version < 1
   )
     return false;
-  if (
-    /masked|unknown|swiftshader|llvmpipe|unavailable|^webgl/i.test(machine.gpu)
-  )
-    return false;
+  if (!eligibleRenderer(machine.gpu)) return false;
   if (source.kind === "fixed")
     return Boolean(
       source.reference?.trim() &&
@@ -60,13 +67,8 @@ export function identified(
     Number.isSafeInteger(source.seed)
   );
 }
-export function stats(samples: number[]) {
-  if (!samples.length || samples.some((x) => !Number.isFinite(x) || x <= 0))
-    return null;
-  const sorted = [...samples].sort((a, b) => a - b);
-  const at = (p: number) => Number(sorted[Math.ceil(p * sorted.length) - 1]);
-  return { median: at(0.5), p95: at(0.95), p99: at(0.99), fps: 1000 / at(0.5) };
-}
+
+export { stats };
 export interface Runner {
   precision: string;
   step(input: EventInput): void | Promise<void>;

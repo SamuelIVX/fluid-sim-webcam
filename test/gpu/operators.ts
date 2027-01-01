@@ -3,6 +3,7 @@
 
 import { FluidApp } from "../../src/app/FluidApp";
 import { ModeHost } from "../../src/app/ModeHost";
+import { Metrics } from "../../src/app/performance";
 import { parity } from "../../src/common/params";
 import { makeGrid } from "../../src/cpu/FluidGridCPU";
 import { diffuse, divergence } from "../../src/cpu/solver";
@@ -324,11 +325,27 @@ export function ink() {
 }
 
 export function schedules() {
-  function run(hz: number) {
+  function run(hz: number, metrics?: Metrics) {
     const solver = new GpuFluidSolver(document.createElement("canvas"), config);
     try {
       const app = new FluidApp(fluidHost(solver, 128));
-      app.frame(0);
+      app.record(128, 128, 30);
+      const gl = solver.gl;
+      let draws = 0,
+        reads = 0;
+      const draw = gl.drawArrays.bind(gl),
+        readPixels = gl.readPixels.bind(gl);
+      gl.drawArrays = (...args) => {
+        draws++;
+        draw(...args);
+      };
+      gl.readPixels = new Proxy(readPixels, {
+        apply(target, self, args) {
+          reads++;
+          return Reflect.apply(target, self, args);
+        },
+      });
+      app.frame(0, metrics);
       app.source(0, "camera");
       for (const ms of [1, 1000 / 60, 27, 55, 77])
         app.hand({
@@ -342,21 +359,39 @@ export function schedules() {
             },
           ],
         });
-      for (let i = 1; i <= hz / 10; i++) app.frame((i * 1000) / hz);
-      return [
-        read(solver.gl, solver.buffers.dye.read),
-        read(solver.gl, solver.buffers.velocity.read),
-      ];
+      for (let i = 1; i <= hz / 10; i++) app.frame((i * 1000) / hz, metrics);
+      return {
+        draws,
+        reads,
+        json: JSON.stringify(app.recorder.stop()),
+        fields: [
+          read(solver.gl, solver.buffers.dye.read),
+          read(solver.gl, solver.buffers.velocity.read),
+        ],
+      };
     } finally {
       solver.dispose();
     }
   }
   const a = run(30),
-    b = run(60);
-  return a.every(
-    (field, i) =>
-      field.some((x, j) => j % 4 < (i === 0 ? 3 : 2) && x !== 0) &&
-      field.every((x, j) => Number.isFinite(x) && x === b[i]?.[j]),
+    b = run(60),
+    metrics = new Metrics(),
+    c = run(60, metrics);
+  return (
+    metrics.summary().frameIntervals === 6 &&
+    b.json === c.json &&
+    b.draws === c.draws &&
+    b.reads === c.reads &&
+    a.fields.every(
+      (field, i) =>
+        field.some((x, j) => j % 4 < (i === 0 ? 3 : 2) && x !== 0) &&
+        field.every(
+          (x, j) =>
+            Number.isFinite(x) &&
+            x === b.fields[i]?.[j] &&
+            x === c.fields[i]?.[j],
+        ),
+    )
   );
 }
 
