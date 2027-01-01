@@ -309,10 +309,35 @@ export function sessionPanel(
       dialog.showModal();
       get("screen").replaceChildren(canvas);
       let start = 0;
-      let exportStart: number | undefined;
       let exportWindow: Metrics | undefined;
       let baseline = 0;
-      let lastRate = 0;
+      let exportStart = 0;
+      let lastRate = -Infinity;
+      function updateRate(done: number) {
+        const metrics = live.metrics();
+        if (metrics !== exportWindow) {
+          exportWindow = metrics;
+          rate.textContent = metrics ? "Rate and ETA unavailable" : "";
+          if (metrics) {
+            baseline = done;
+            exportStart = performance.now();
+            lastRate = -Infinity;
+          }
+          return;
+        }
+        if (!metrics) return;
+        const now = performance.now();
+        if (now - lastRate < 250) return;
+        const estimate = exportRate(
+          done - baseline,
+          clip.totalTicks - baseline,
+          now - exportStart,
+        );
+        if (estimate) {
+          lastRate = now;
+          rate.textContent = `${estimate.framesPerSecond.toFixed(1)} frames/s · ${Math.ceil(estimate.remainingSeconds)} s remaining`;
+        }
+      }
       await renderer.render(
         playbackFactory(registry, canvas, controller),
         clip,
@@ -346,11 +371,7 @@ export function sessionPanel(
             abort();
             signal.throwIfAborted();
           }
-          exportWindow = live.metrics();
-          if (exportWindow) {
-            exportStart = performance.now();
-            rate.textContent = "Rate and ETA unavailable";
-          }
+          updateRate(0);
           if (output !== "webm") return png(canvas, file, signal);
           return video(
             canvas,
@@ -373,24 +394,7 @@ export function sessionPanel(
         },
         signal,
         (done) => {
-          if (exportStart !== undefined) {
-            const now = performance.now();
-            if (exportWindow !== live.metrics() || document.hidden) {
-              exportWindow = live.metrics();
-              baseline = done;
-              exportStart = now;
-              rate.textContent = "Rate and ETA unavailable";
-            } else if (now - lastRate >= 250) {
-              lastRate = now;
-              const estimate = exportRate(
-                done - baseline,
-                clip.totalTicks - baseline,
-                now - exportStart,
-              );
-              if (estimate)
-                rate.textContent = `${estimate.framesPerSecond.toFixed(1)} frames/s · ${Math.ceil(estimate.remainingSeconds)} s remaining`;
-            }
-          }
+          if (!preview) updateRate(done);
           progress.textContent = `${done} / ${clip.totalTicks} frames`;
         },
       );
