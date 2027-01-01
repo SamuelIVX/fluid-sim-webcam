@@ -80,8 +80,9 @@ export class DeviceSupport {
     if (precision) {
       this.precision = precision;
       report("pressure", capability(true, precision));
-      report("float", capability(true, "Verified"));
     }
+    if (id === "fluid" || id === "grayscott" || id === "physarum")
+      report("float", capability(true, "Verified"));
     this.render();
   }
   get warningText() {

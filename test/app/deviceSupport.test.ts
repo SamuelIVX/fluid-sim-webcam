@@ -8,7 +8,7 @@ vi.mock("../../src/sim/modes/PhysarumSimulation", () => ({
 }));
 afterEach(() => vi.unstubAllGlobals());
 
-function panel() {
+function panel(ids = ["fluid", "physarum"]) {
   const fields = Object.fromEntries(
     ["context", "pressure", "float", "size", "mode", "blend"].map((id) => [
       `${id}-support`,
@@ -16,13 +16,13 @@ function panel() {
     ]),
   );
   vi.stubGlobal("document", { getElementById: (id: string) => fields[id] });
-  const options = ["fluid", "physarum"].map((value) => ({
+  const options = ids.map((value) => ({
     value,
     text: value,
     dataset: {} as Record<string, string>,
     disabled: false,
   }));
-  const menu = { options, length: 2, value: "fluid" };
+  const menu = { options, length: options.length, value: "fluid" };
   const warning = { hidden: true, textContent: "" };
   const support = new DeviceSupport(
     menu as unknown as HTMLSelectElement,
@@ -134,4 +134,22 @@ it("explains missing prerequisites and isolates blend failures", () => {
   expect(() => report("invalid", { state: "unchecked", reason: "" })).toThrow(
     "Missing support field invalid",
   );
+});
+
+it("verifies float rendering independently of pressure and blending", () => {
+  const { support, gl, field } = panel([
+    "fluid",
+    "grayscott",
+    "physarum",
+    "lsystem",
+  ]);
+  vi.mocked(probeSwarm).mockImplementationOnce(() => {
+    throw new Error("no blend");
+  });
+  support.inspect(gl);
+  support.accept("lsystem");
+  expect(field("float").dataset.state).toBe("unchecked");
+  support.accept("grayscott");
+  expect(field("float").dataset.state).toBe("supported");
+  expect(field("pressure").dataset.state).toBe("unchecked");
 });

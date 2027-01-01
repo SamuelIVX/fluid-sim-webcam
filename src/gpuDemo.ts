@@ -330,6 +330,9 @@ function selectMode(
         if (initial && id === requested) app.host.intro();
         // Some modes allocate geometry only on their first draw.
         show();
+        if (context && context.getError() !== context.NO_ERROR)
+          throw new GraphicsUnavailable("First draw failed");
+        if (context?.isContextLost()) return lost();
       } catch (error) {
         if (context?.isContextLost()) return lost();
         if (!(error instanceof GraphicsUnavailable)) throw error;
@@ -381,7 +384,8 @@ function initialize(initial: boolean, requested = simulation.value) {
         ? 128
         : 256;
     element("resolution").textContent = `${n} × ${n}`;
-    const previous = app?.settings;
+    const previous = settingsMode === requested ? app?.settings : undefined;
+    settingsMode = undefined;
     app?.stop(performance.now());
     app = new FluidApp(
       new ModeHost(registry, context, { simN: n, canvasW: 768, canvasH: 768 }),
@@ -391,11 +395,7 @@ function initialize(initial: boolean, requested = simulation.value) {
         },
       },
     );
-    selectMode(
-      requested,
-      initial,
-      settingsMode === requested ? previous : undefined,
-    );
+    selectMode(requested, initial, previous);
   } catch (error) {
     state("failed", error);
   }

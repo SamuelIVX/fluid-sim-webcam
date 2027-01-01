@@ -140,22 +140,30 @@ test("switching during context loss restores matching defaults", async ({
   await expect(page.locator("#tick")).toHaveText("Tick 1");
 });
 
-test("unexpected mode errors require explicit retry", async ({ page }) => {
-  await page.goto("./gpu.html");
-  await page.evaluate(() => {
-    const gl = document.querySelector("canvas")?.getContext("webgl2");
-    if (!gl) throw new Error("Missing graphics");
-    const create = gl.createTransformFeedback;
-    gl.createTransformFeedback = () => {
-      gl.createTransformFeedback = create;
-      throw new Error("unexpected fault");
-    };
+for (const action of ["switch", "reset"])
+  test(`unexpected Physarum ${action} errors require explicit retry`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("./gpu.html");
+    const menu = page.locator("#simulation");
+    if (action === "reset") await menu.selectOption("physarum");
+    await page.evaluate(() => {
+      const gl = document.querySelector("canvas")?.getContext("webgl2");
+      if (!gl) throw new Error("Missing graphics");
+      const create = gl.createTransformFeedback;
+      gl.createTransformFeedback = () => {
+        gl.createTransformFeedback = create;
+        throw new Error("unexpected fault");
+      };
+    });
+    if (action === "reset") await page.locator("#clear").click();
+    else await menu.selectOption("physarum");
+    await expect(page.locator("#pause")).toBeDisabled();
+    await page.locator("#retry").click();
+    await expect(page.locator("#pause")).toBeEnabled();
+    await expect(page.locator("#count")).toHaveValue("1000000");
   });
-  await page.locator("#simulation").selectOption("physarum");
-  await expect(page.locator("#pause")).toBeDisabled();
-  await page.locator("#retry").click();
-  await expect(page.locator("#count")).toHaveValue("1000000");
-});
 
 test("pressureFallbackOnly keeps additive blending available", async ({
   page,
@@ -242,32 +250,40 @@ test("a graphics fault while stepping a live mode resets into Fluid", async ({
   await expect(page.locator("#tick")).toHaveText("Tick 0");
 });
 
-test("a failed first draw skips that mode until retry", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("./gpu.html");
-  await page.locator("canvas").evaluate((canvas: HTMLCanvasElement) => {
-    const gl = canvas.getContext("webgl2");
-    if (!gl) throw new Error("No GL");
-    const draw = gl.drawArrays;
-    gl.drawArrays = (mode, first, count) => {
-      draw.call(gl, mode, first, count);
-      if (mode !== gl.LINES) return;
-      gl.drawArrays = draw;
-      const original = gl.getError;
-      gl.getError = () => {
-        gl.getError = original;
-        return gl.OUT_OF_MEMORY;
-      };
-    };
+for (const id of ["lsystem", "grayscott"])
+  test(`a failed first draw skips ${id} until retry`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("./gpu.html");
+    await page
+      .locator("canvas")
+      .evaluate((canvas: HTMLCanvasElement, modeId) => {
+        const gl = canvas.getContext("webgl2");
+        if (!gl) throw new Error("No GL");
+        const draw = gl.drawArrays;
+        gl.drawArrays = (mode, first, count) => {
+          draw.call(gl, mode, first, count);
+          if (
+            modeId === "lsystem"
+              ? mode !== gl.LINES
+              : gl.getParameter(gl.FRAMEBUFFER_BINDING) !== null
+          )
+            return;
+          gl.drawArrays = draw;
+          const original = gl.getError;
+          gl.getError = () => {
+            gl.getError = original;
+            return gl.OUT_OF_MEMORY;
+          };
+        };
+      }, id);
+    const menu = page.locator("#simulation");
+    await menu.selectOption(id);
+    await expect(menu).toHaveValue("fluid");
+    await expect(menu.locator(`[value="${id}"]`)).toBeDisabled();
+    await expect(page.locator("#status")).toContainText(
+      id === "lsystem" ? "Plant graphics unavailable" : "First draw failed",
+    );
+    await page.locator("#retry").click();
+    await expect(menu).toHaveValue(id);
+    await expect(menu.locator(`[value="${id}"]`)).toBeEnabled();
   });
-  const menu = page.locator("#simulation");
-  await menu.selectOption("lsystem");
-  await expect(menu).toHaveValue("fluid");
-  await expect(menu.locator('[value="lsystem"]')).toBeDisabled();
-  await expect(page.locator("#status")).toContainText(
-    "Plant graphics unavailable",
-  );
-  await page.locator("#retry").click();
-  await expect(menu).toHaveValue("lsystem");
-  await expect(menu.locator('[value="lsystem"]')).toBeEnabled();
-});
