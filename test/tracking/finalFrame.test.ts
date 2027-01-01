@@ -14,8 +14,10 @@ vi.mock("../../src/gpu/GpuFluidSolver", () => ({
       getParameter: () => "test",
       getError: () => 0,
       NO_ERROR: 0,
+      R32F: 0x822e,
       isContextLost: () => false,
     };
+    buffers = { pressure: { read: { format: this.gl.R32F } } };
     step = vi.fn();
     render = vi.fn();
     dispose = dispose;
@@ -62,6 +64,7 @@ test("elapsed time includes the last detection and excludes warmup", async () =>
     return { landmarks: [] };
   });
   expect(await compare("fixture", "main")).toMatchObject({
+    precision: "R32F",
     seconds: 13,
     count: 300,
     inferenceMs: { samples: 300 },
