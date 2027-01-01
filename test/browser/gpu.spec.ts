@@ -241,3 +241,33 @@ test("a graphics fault while stepping a live mode resets into Fluid", async ({
   );
   await expect(page.locator("#tick")).toHaveText("Tick 0");
 });
+
+test("a failed first draw skips that mode until retry", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./gpu.html");
+  await page.locator("canvas").evaluate((canvas: HTMLCanvasElement) => {
+    const gl = canvas.getContext("webgl2");
+    if (!gl) throw new Error("No GL");
+    const draw = gl.drawArrays;
+    gl.drawArrays = (mode, first, count) => {
+      draw.call(gl, mode, first, count);
+      if (mode !== gl.LINES) return;
+      gl.drawArrays = draw;
+      const original = gl.getError;
+      gl.getError = () => {
+        gl.getError = original;
+        return gl.OUT_OF_MEMORY;
+      };
+    };
+  });
+  const menu = page.locator("#simulation");
+  await menu.selectOption("lsystem");
+  await expect(menu).toHaveValue("fluid");
+  await expect(menu.locator('[value="lsystem"]')).toBeDisabled();
+  await expect(page.locator("#status")).toContainText(
+    "Plant graphics unavailable",
+  );
+  await page.locator("#retry").click();
+  await expect(menu).toHaveValue("lsystem");
+  await expect(menu.locator('[value="lsystem"]')).toBeEnabled();
+});

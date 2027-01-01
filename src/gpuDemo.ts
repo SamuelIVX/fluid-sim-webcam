@@ -265,7 +265,6 @@ function state(
     settingsMode = app.host.id;
     sliders();
     ink();
-    show();
   }
   sync();
 }
@@ -329,6 +328,8 @@ function selectMode(
       try {
         app.select(id, 0, id === requested ? previous : undefined);
         if (initial && id === requested) app.host.intro();
+        // Some modes allocate geometry only on their first draw.
+        show();
       } catch (error) {
         if (context?.isContextLost()) return lost();
         if (!(error instanceof GraphicsUnavailable)) throw error;
