@@ -1,4 +1,5 @@
 // Own one vertex array and reuse its buffer until the mode is disposed.
+import { GraphicsUnavailable } from "../../capabilities";
 import { type Fbo, type GL, Resources } from "../../gpu/gl";
 import { link } from "../../gpu/programs";
 import fragment from "../../gpu/shaders/lines.glsl?raw";
@@ -26,7 +27,8 @@ function allocate(gl: GL, grid: GridConfig) {
     pool.dispose();
   }
   try {
-    if (!vao || !buffer) throw new Error("Plant allocation failed");
+    if (!vao || !buffer)
+      throw new GraphicsUnavailable("Plant allocation failed");
     const program = link(pool, "Plant", vertex, fragment);
     const view = gl.getUniformLocation(program, "view");
     gl.bindVertexArray(vao);
@@ -36,7 +38,7 @@ function allocate(gl: GL, grid: GridConfig) {
     gl.bindVertexArray(null);
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
     if (gl.getError() !== gl.NO_ERROR)
-      throw new Error("Plant allocation failed");
+      throw new GraphicsUnavailable("Plant allocation failed");
     gl.canvas.width = canvasW;
     gl.canvas.height = canvasH;
     return { gl, simN, program, view, vao, buffer, dispose };
@@ -77,7 +79,8 @@ export class LSystemSimulation implements Simulation {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, geometry.vertices, gl.DYNAMIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
-    if (gl.getError() !== gl.NO_ERROR) throw new Error("Plant upload failed");
+    if (gl.getError() !== gl.NO_ERROR)
+      throw new GraphicsUnavailable("Plant upload failed");
     this.geometry = geometry;
     return geometry;
   }
@@ -102,7 +105,7 @@ export class LSystemSimulation implements Simulation {
     gl.drawArrays(gl.LINES, 0, vertices.length / 2);
     gl.bindVertexArray(null);
     if (gl.getError() !== gl.NO_ERROR || gl.isContextLost())
-      throw new Error("Plant graphics unavailable");
+      throw new GraphicsUnavailable("Plant graphics unavailable");
   }
   dispose() {
     this.state?.dispose();

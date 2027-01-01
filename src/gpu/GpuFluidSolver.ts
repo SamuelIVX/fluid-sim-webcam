@@ -1,5 +1,6 @@
 // biome-ignore-all lint/style/noNonNullAssertion: field indices are bounded by the allocated target dimensions.
 // WebGL2 state belongs to one dedicated canvas. Rebuild from zero on restoration.
+import { GraphicsUnavailable } from "../capabilities";
 import type { SolverParams } from "../common/params";
 import { type Fbo, type GL, Resources, read } from "./gl";
 import { program } from "./programs";
@@ -43,7 +44,7 @@ function probeSampling(gl: GL, draw: ReturnType<typeof program>) {
       decay: 1,
     });
     if (read(gl, dye.write)[12] !== 0.4375)
-      throw new Error("Bilinear sampling unavailable");
+      throw new GraphicsUnavailable("Bilinear sampling unavailable");
   } finally {
     probe.dispose();
   }

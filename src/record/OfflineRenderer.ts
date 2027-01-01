@@ -1,4 +1,5 @@
 // One isolated simulation per mode, one awaited output per recorded tick.
+import { exportLimit } from "../capabilities";
 import type { GridConfig } from "../gpu/steps";
 import type { ControlSample } from "../tracking/InputPipeline";
 import { tickRate } from "./limits";
@@ -27,7 +28,7 @@ export interface Factory {
 }
 export const byteLimit = 512 * 1024 * 1024;
 // Dividing by the original width and scaling back can miss by one rounding step.
-function pixelsAtScale(value: number) {
+export function pixelsAtScale(value: number) {
   const nearest = Math.round(value);
   return Math.abs(value - nearest) <= Number.EPSILON * value ? nearest : value;
 }
@@ -52,7 +53,7 @@ export function plan(
     if (
       !Number.isInteger(value) ||
       value < 1 ||
-      value > Math.min(2048, textureLimit)
+      value > exportLimit(textureLimit)
     )
       throw new Error(
         `${key} exceeds device or 2048 limit. Choose a smaller integer size.`,

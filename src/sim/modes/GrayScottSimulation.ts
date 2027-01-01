@@ -1,4 +1,5 @@
 // Seed V from this tick's controls and evolve both species on alternating half-float targets.
+import { GraphicsUnavailable } from "../../capabilities";
 import { type Fbo, Resources } from "../../gpu/gl";
 import { program } from "../../gpu/programs";
 import update from "../../gpu/shaders/grayscott.glsl?raw";
@@ -90,7 +91,7 @@ export class GrayScottSimulation implements Simulation {
       bytes,
     );
     if (gl.getError() !== gl.NO_ERROR || gl.isContextLost())
-      throw new Error("Gray–Scott graphics unavailable");
+      throw new GraphicsUnavailable("Gray–Scott graphics unavailable");
     if (bytes.includes(255)) {
       this.dispose();
       throw new RangeError(

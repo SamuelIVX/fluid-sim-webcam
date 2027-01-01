@@ -5,20 +5,23 @@ export type Sink = Pick<
   FileSystemWritableFileStream,
   "write" | "close" | "abort"
 >;
+export function vp9Config(width: number, height: number): VideoEncoderConfig {
+  return {
+    codec: "vp09.00.51.08",
+    width,
+    height,
+    bitrate: 12000000,
+    framerate: 60,
+    latencyMode: "realtime",
+  };
+}
 export async function video(
   canvas: HTMLCanvasElement,
   grid: GridConfig,
   file: Sink,
   signal: AbortSignal,
 ): Promise<Frames> {
-  const config: VideoEncoderConfig = {
-    codec: "vp09.00.51.08",
-    width: grid.canvasW,
-    height: grid.canvasH,
-    bitrate: 12000000,
-    framerate: 60,
-    latencyMode: "realtime",
-  };
+  const config = vp9Config(grid.canvasW, grid.canvasH);
   if (
     typeof VideoEncoder === "undefined" ||
     !(await VideoEncoder.isConfigSupported(config)).supported

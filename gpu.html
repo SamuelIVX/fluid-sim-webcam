@@ -31,7 +31,7 @@
           </div>
           <div class="paint">
             <label for="simulation">Mode</label>
-            <select id="simulation"></select>
+            <select id="simulation" aria-describedby="swarm-support"></select>
           </div>
           <p id="swarm-support" hidden></p>
           <div class="paint" id="patterns" hidden>
@@ -85,6 +85,21 @@
               </details>
             </div>
           </details>
+          <details id="support">
+            <summary>Device support</summary>
+            <dl>
+              <dt>WebGL2</dt><dd id="context-support"></dd>
+              <dt>Float rendering</dt><dd id="float-support"></dd>
+              <dt>Fluid pressure</dt><dd id="pressure-support"></dd>
+              <dt>Additive blending</dt><dd id="blend-support"></dd>
+              <dt>Texture limit</dt><dd id="size-support"></dd>
+              <dt>Modes</dt><dd id="mode-support"></dd>
+              <dt>Camera API</dt><dd id="camera-support"></dd>
+              <dt>File picker</dt><dd id="picker-support"></dd>
+              <dt>VP9 video</dt><dd id="codec-support"></dd>
+            </dl>
+            <p>Browser support does not grant camera or file access. These checks stay on this device.</p>
+          </details>
           <dialog id="playback" aria-label="Motion playback">
             <div id="screen"></div>
             <div class="controls"><span id="progress"></span><button type="button" id="cancel">Cancel</button></div>
@@ -97,7 +112,7 @@
           <p id="warning" role="alert"></p>
         </figure>
       </section>
-      <footer><output id="status">Checking WebGL2…</output> <button type="button" id="retry" hidden>Retry</button></footer>
+      <footer><output id="status" aria-live="polite" aria-atomic="true">Checking WebGL2…</output> <button type="button" id="retry" hidden>Retry</button></footer>
     </main>
   </body>
 </html>

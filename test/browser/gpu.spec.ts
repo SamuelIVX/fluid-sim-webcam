@@ -84,7 +84,7 @@ test("a paused demo redraws tick zero on context restoration", async ({
   await page.locator("#step").click();
   await expect(page.locator("#tick")).toHaveText("Tick 1");
 });
-test("a failed switch to Physarum recovers on the first retry", async ({
+test("a failed Physarum allocation switches to Fluid and permits a manual retry", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -102,6 +102,12 @@ test("a failed switch to Physarum recovers on the first retry", async ({
     });
   });
   await page.locator("#simulation").selectOption("physarum");
+  await expect(page.locator("#simulation")).toHaveValue("fluid");
+  await expect(page.locator("#status")).toContainText(
+    "Swarm allocation failed",
+  );
+  await expect(page.locator("#status")).toContainText("reset");
+  await expect(page.locator("#pause")).toHaveText("Resume");
   await page.locator("#retry").click();
   await expect(page.locator("#retry")).toBeHidden();
   await expect(page.locator("#count")).toHaveValue("1000000");
@@ -132,4 +138,106 @@ test("switching during context loss restores matching defaults", async ({
   await expect(page.locator("#decay")).toHaveValue("90");
   await page.locator("#step").click();
   await expect(page.locator("#tick")).toHaveText("Tick 1");
+});
+
+test("unexpected mode errors require explicit retry", async ({ page }) => {
+  await page.goto("./gpu.html");
+  await page.evaluate(() => {
+    const gl = document.querySelector("canvas")?.getContext("webgl2");
+    if (!gl) throw new Error("Missing graphics");
+    const create = gl.createTransformFeedback;
+    gl.createTransformFeedback = () => {
+      gl.createTransformFeedback = create;
+      throw new Error("unexpected fault");
+    };
+  });
+  await page.locator("#simulation").selectOption("physarum");
+  await expect(page.locator("#pause")).toBeDisabled();
+  await page.locator("#retry").click();
+  await expect(page.locator("#count")).toHaveValue("1000000");
+});
+
+test("pressureFallbackOnly keeps additive blending available", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const proto = WebGL2RenderingContext.prototype;
+    const allocate = proto.texStorage2D;
+    proto.texStorage2D = function (target, levels, format, w, h) {
+      if (format === this.R32F && w > 1) return;
+      allocate.call(this, target, levels, format, w, h);
+    };
+  });
+  await page.goto("./gpu.html");
+  await expect(page.locator("#status")).toContainText("R16F");
+  await expect(page.locator('option[value="physarum"]')).toBeEnabled();
+  await page.locator("#support > summary").click();
+  await expect(page.locator("#pressure-support")).toHaveText("R16F");
+  await expect(page.locator("#blend-support")).toHaveAttribute(
+    "data-state",
+    "supported",
+  );
+});
+
+test("failed additive draw leaves pressure and other modes intact", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const proto = WebGL2RenderingContext.prototype;
+    const draw = proto.drawArrays;
+    proto.drawArrays = function (mode, first, count) {
+      if (mode === this.POINTS && count === 2) return;
+      draw.call(this, mode, first, count);
+    };
+  });
+  await page.goto("./gpu.html");
+  await expect(page.locator("#swarm-support")).toContainText(
+    "R32F additive blending failed",
+  );
+  await expect(page.locator("#pressure-support")).toHaveText("R32F");
+  await expect(page.locator("#status")).not.toContainText("R16F");
+  await expect(page.locator('option[value="physarum"]')).toBeDisabled();
+  await page.locator("#simulation").selectOption("grayscott");
+  await expect(page.locator("#preset")).toBeVisible();
+});
+
+test("exhausted graphics choices stop after a bounded pass", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const proto = WebGL2RenderingContext.prototype;
+    Object.defineProperty(proto, "createTexture", { value: () => null });
+    Object.defineProperty(proto, "createVertexArray", { value: () => null });
+  });
+  await page.goto("./gpu.html");
+  await expect(page.locator("#status")).toContainText(
+    "No compatible simulation",
+  );
+  await expect(page.locator("#retry")).toBeEnabled();
+  await expect(page.locator("#pause")).toBeDisabled();
+  await expect(page.locator("#simulation option:disabled")).toHaveCount(4);
+  await expect(page).toHaveURL(/gpu.html$/);
+});
+
+test("a graphics fault while stepping a live mode resets into Fluid", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./gpu.html");
+  await page.locator("#simulation").selectOption("grayscott");
+  await page.locator("canvas").evaluate((canvas: HTMLCanvasElement) => {
+    const gl = canvas.getContext("webgl2");
+    if (!gl) throw new Error("No GL");
+    const original = gl.getError;
+    gl.getError = () => {
+      gl.getError = original;
+      return gl.OUT_OF_MEMORY;
+    };
+  });
+  await page.locator("#step").click();
+  await expect(page.locator("#simulation")).toHaveValue("fluid");
+  await expect(page.locator("#status")).toContainText(
+    "Gray–Scott graphics unavailable",
+  );
+  await expect(page.locator("#tick")).toHaveText("Tick 0");
 });

@@ -1,12 +1,23 @@
 // The live tank is paused during preview and export. Only explicit downloads leave memory.
+import { report } from "../app/deviceSupport";
 import type { FluidApp } from "../app/FluidApp";
+import { capability } from "../capabilities";
 import type { Registry } from "../sim/registry";
 import { diagnostics } from "./diagnostics";
 import { playbackFactory } from "./fluid";
 import { checkFileSize } from "./limits";
-import { png, video } from "./media";
-import { type OfflineOpts, OfflineRenderer } from "./OfflineRenderer";
-import { type MotionRecording, readMotion, serialize } from "./serialize";
+import { png, video, vp9Config } from "./media";
+import {
+  type OfflineOpts,
+  OfflineRenderer,
+  pixelsAtScale,
+} from "./OfflineRenderer";
+import {
+  includesMode,
+  type MotionRecording,
+  readMotion,
+  serialize,
+} from "./serialize";
 
 function get<T extends HTMLElement = HTMLElement>(id: string) {
   const el = document.getElementById(id);
@@ -28,6 +39,7 @@ type Picker = (opts: {
 export function sessionPanel(
   registry: Registry,
   live: {
+    failures: ReadonlyMap<string, string>;
     fresh: () => FluidApp;
     canvas: HTMLCanvasElement;
     grid: () => number;
@@ -62,6 +74,64 @@ export function sessionPanel(
       window.addEventListener("beforeunload", warnBeforeLeaving);
     else window.removeEventListener("beforeunload", warnBeforeLeaving);
   }
+  const outputSize = get<HTMLSelectElement>("canvas-size");
+  const picker = () =>
+    (window as Window & { showSaveFilePicker?: Picker }).showSaveFilePicker;
+  let generation = 0;
+  let codec = capability(null, "Checking");
+  function setCodec(result: typeof codec) {
+    codec = result;
+    report("codec", result);
+  }
+  async function inspectExport() {
+    const token = ++generation;
+    const camera =
+      window.isSecureContext &&
+      typeof navigator.mediaDevices?.getUserMedia === "function";
+    report(
+      "camera",
+      capability(
+        camera,
+        camera
+          ? "Available · permission required"
+          : "Unavailable · use a pointer",
+      ),
+    );
+    const canSave = typeof picker() === "function";
+    report(
+      "picker",
+      capability(
+        canSave,
+        canSave ? "Available" : "Unavailable · save motion JSON",
+      ),
+    );
+    if (!ready) {
+      setCodec(capability(undefined, "Waiting for graphics"));
+      return;
+    }
+    const original = saved?.liveCanvas ?? {
+      w: live.canvas.width,
+      h: live.canvas.height,
+    };
+    const width = Number(outputSize.value) || original.w;
+    const height = pixelsAtScale(original.h * (width / original.w));
+    const size = `${width} × ${height}`;
+    setCodec(capability(null, `Checking ${size}…`));
+    try {
+      const ok =
+        typeof VideoEncoder !== "undefined" &&
+        !!(await VideoEncoder.isConfigSupported(vp9Config(width, height)))
+          .supported;
+      if (token === generation)
+        setCodec(
+          capability(ok, `${ok ? "Supported" : "Unavailable"} at ${size}`),
+        );
+    } catch {
+      if (token === generation)
+        setCodec(capability(undefined, `Could not check ${size}`));
+    }
+  }
+  outputSize.onchange = () => void inspectExport();
   function update() {
     syncLeaveWarning();
     record.textContent = session ? "Stop recording" : "Record";
@@ -86,6 +156,7 @@ export function sessionPanel(
     }
     session = undefined;
     update();
+    void inspectExport();
     if (limit)
       status.textContent = `Recording stopped at the limit of ${limit}. ${clip ? "Save JSON to keep the completed ticks." : "No new ticks saved. Try a shorter stroke."}`;
     live.pause(false);
@@ -114,6 +185,7 @@ export function sessionPanel(
       saved = await readMotion(input, registry.supports);
       unsaved = false;
       update();
+      void inspectExport();
     } catch (error) {
       status.textContent = `Cannot open motion JSON. ${error}. Choose a valid file within the limits.`;
     } finally {
@@ -192,13 +264,23 @@ export function sessionPanel(
     try {
       const preview = output === "preview";
       previewing = preview;
-      const picker = (window as Window & { showSaveFilePicker?: Picker })
-        .showSaveFilePicker;
-      if (!preview && !picker)
+      const choose = picker();
+      if (!preview && typeof choose !== "function")
         throw new Error(
           "Streaming file saves are unavailable. Use desktop Chrome or save motion JSON.",
         );
-      const size = Number(get<HTMLSelectElement>("canvas-size").value);
+      if (!ready)
+        throw new Error("Restore graphics first or save motion JSON.");
+      for (const [id, reason] of live.failures)
+        if (includesMode(clip, id))
+          throw new Error(
+            `Cannot render ${id}. ${reason} Save motion JSON instead.`,
+          );
+      if (output === "webm" && codec.state === "unsupported")
+        throw new Error(
+          "VP9 unavailable. Choose PNG frames or save motion JSON.",
+        );
+      const size = Number(outputSize.value);
       const opts: OfflineOpts = {
         output,
         tickRate: clip.tickRate,
@@ -255,7 +337,7 @@ export function sessionPanel(
               async finish() {},
               async abort() {},
             };
-          const handle = await picker?.call(window, {
+          const handle = await choose?.call(window, {
             suggestedName: output === "webm" ? "ink.webm" : "ink.zip",
           });
           if (!handle) throw new Error("No file selected");
@@ -328,6 +410,7 @@ export function sessionPanel(
     },
     graphics(available: boolean) {
       ready = available;
+      void inspectExport();
       record.disabled = !ready || (load.disabled && !session);
       if (!ready) {
         stop();

@@ -699,3 +699,95 @@ test("context loss during a WebM write preserves the existing file", async ({
     "yes",
   );
 });
+
+test("preserveMotionOnLoss keeps a previous unsaved clip and rechecks support twice", async ({
+  page,
+}) => {
+  await page.locator("#pause").click();
+  await page.locator("#record").click();
+  await expect(page.locator("#tick")).toHaveText(/Tick [1-9]\d+/);
+  await page.locator("#record").click();
+  const previous = await page.locator("#session-status").innerText();
+  await page.locator("#pause").click();
+  await page.locator("#record").click();
+  await expect(page.locator("#tick")).toHaveText("Tick 0");
+  for (const cycle of [1, 2]) {
+    await page
+      .locator("figure canvas")
+      .evaluate(async (canvas: HTMLCanvasElement) => {
+        const ext = canvas
+          .getContext("webgl2")
+          ?.getExtension("WEBGL_lose_context");
+        if (!ext) throw new Error("Missing context loss extension");
+        const event = new Promise((resolve) =>
+          canvas.addEventListener("webglcontextlost", resolve, { once: true }),
+        );
+        ext.loseContext();
+        await event;
+        Object.assign(window, { restore: () => ext.restoreContext() });
+      });
+    await expect(page.locator("#context-support")).toHaveAttribute(
+      "data-state",
+      "temporarily-unavailable",
+    );
+    await expect(page.locator("#record")).toBeDisabled();
+    await expect(page.locator("#session-status")).toHaveText(previous);
+    await expect(page.locator("#save")).toBeEnabled();
+    await expect(page.getByRole("link", { name: "CPU" })).toBeVisible();
+    expect(
+      await page.evaluate(
+        () =>
+          !window.dispatchEvent(
+            new Event("beforeunload", { cancelable: true }),
+          ),
+      ),
+    ).toBe(true);
+    await page.waitForTimeout(100);
+    await page.evaluate(() => Reflect.get(window, "restore")());
+    await expect(page.locator("#context-support")).toHaveAttribute(
+      "data-state",
+      "supported",
+    );
+    await expect(page.locator("#pause")).toHaveText("Resume");
+    if (cycle === 1)
+      await page.locator("#simulation").selectOption("grayscott");
+  }
+  expect(validated(await download(page, "#save")).mode).toBe("fluid");
+});
+
+test("a failed mode switch seals only completed ticks before automatic fallback", async ({
+  page,
+}) => {
+  await page.locator("#simulation").selectOption("grayscott");
+  await page.locator("#pause").click();
+  await page.locator("#record").click();
+  await expect(page.locator("#tick")).toHaveText(/Tick [1-9]\d+/);
+  await page.evaluate(() => {
+    const canvas = document.querySelector("canvas");
+    const gl = canvas?.getContext("webgl2");
+    if (!gl || !canvas) throw new Error("Missing GL");
+    Object.defineProperty(gl, "createTransformFeedback", { value: () => null });
+    // The live pointer handler queues this stroke first. Fail before the next tick.
+    canvas.addEventListener(
+      "pointerdown",
+      () => {
+        const menu = document.querySelector<HTMLSelectElement>("#simulation");
+        if (!menu) throw new Error("Missing mode");
+        menu.value = "physarum";
+        menu.dispatchEvent(new Event("change"));
+      },
+      { once: true },
+    );
+  });
+  await page.locator("figure canvas").click();
+  await expect(page.locator("#simulation")).toHaveValue("fluid");
+  await expect(page.locator("#record")).toHaveText("Record");
+  const saved = validated(await download(page, "#save"));
+  expect(saved.mode).toBe("grayscott");
+  expect(saved.totalTicks).toBeGreaterThan(0);
+  expect(
+    saved.events.some(
+      (e) => e.kind === "mode" || (e.kind === "control" && e.active),
+    ),
+  ).toBe(false);
+});

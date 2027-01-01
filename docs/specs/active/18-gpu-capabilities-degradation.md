@@ -7,7 +7,7 @@ Show what this device can run and explain why a feature is unavailable. Recover 
 ## Scope
 
 - Package / Module: `fluid-sim-webcam` / capability decisions and browser wiring.
-- Modifies: `src/capabilities.ts`, `src/main.ts`, `src/gpuDemo.ts`, `src/record/panel.ts`, `gpu.html`, `src/style.css`, `test/browser/capabilities.spec.ts`, `test/browser/gpu.spec.ts` and `test/browser/recording.spec.ts`. Add `test/capabilities.test.ts`. Update [12](12-green-engine-switch.md).
+- Modifies: `src/capabilities.ts`, `src/app/deviceSupport.ts`, `src/gpuDemo.ts`, `src/record/panel.ts`, `gpu.html`, `src/style.css`, `test/browser/capabilities.spec.ts`, `test/browser/gpu.spec.ts` and `test/browser/recording.spec.ts`. Share export limits and codec settings with `src/record/OfflineRenderer.ts` and `src/record/media.ts`. Expose pressure precision and identify graphics failures in `src/gpu/` and `src/sim/`. Cover the decisions in unit and accessibility tests. Update [12](12-green-engine-switch.md).
 - Off-limits: solver math (02), mode algorithms (08–10), camera acquisition (03), encoder internals (17).
 
 ## Non-Goals
@@ -59,7 +59,7 @@ Use the existing unsaved-work warning for explicit CPU navigation. Do not mark a
 
 ## Current State
 
-- [verified] `graphicsStatus` classifies initial support. `checkSupport` already exercises the full Physarum probe. `sessions.graphics(false)` stops capture of motion and cancels the current job.
+- [verified] The studio probes additive blending separately from the selected pressure format. Modes are verified on use. Recovery checks the current context again and stops recording before live substitution. Replay retains the recorded mode sequence.
 - [verified] CPU and WebGL2 occupy separate pages. Switching pages resets simulation state.
 - [unverified] Physical Firefox, Safari and mobile recovery remain open in [16](16-hardware-performance.md).
 

@@ -81,6 +81,8 @@ test("accessibleStates covers both engines and recovery paths", async ({
     buffer: Buffer.from(JSON.stringify(clip(1800))),
   });
   await expect(page.locator("#save")).toBeVisible();
+  await page.locator("#support > summary").press("Enter");
+  await expect(page.locator("#picker-support")).toContainText("Unavailable");
   await scan("expanded");
   await page.locator("#webm").click();
   await expect(page.locator("#session-status")).toContainText(
@@ -170,7 +172,10 @@ for (const width of [320, 640]) {
     await tabTo(page, "#simulation");
     await page.keyboard.press("g");
     await expect(page.locator("#simulation")).toHaveValue("grayscott");
-    await tabTo(page, "#session > summary");
+    await tabTo(page, "#support > summary");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#context-support")).toBeVisible();
+    await tabTo(page, "#session > summary", "Shift+Tab");
     await page.keyboard.press("Enter");
     await tabTo(page, "#record");
     await page.keyboard.press("Space");
