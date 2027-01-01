@@ -62,13 +62,22 @@ TypeScript keeps camera, presentation and export in one browser application. Web
 - [10 · L-system branching art](docs/specs/active/10-lsystem-mode.md)
 - [11 · Field diagnostics, benchmarks and demonstration](docs/specs/active/11-evidence-artifact.md)
 - [12 · Green theme and engine navigation](docs/specs/active/12-green-engine-switch.md)
+
+Audit follow-up merged. Hardware coverage remains partial.
+
 - [13 · Recording safety and specification consistency](docs/specs/active/13-recording-safety.md)
-
-Planned audit follow-up, in implementation order
-
 - [14 · Accessibility and browser hardening](docs/specs/active/14-accessibility-browser-hardening.md)
 - [15 · CI, supply-chain integrity and numerical verification](docs/specs/active/15-ci-integrity-verification.md)
 - [16 · Hardware validation and performance investigation](docs/specs/active/16-hardware-performance.md)
+
+[Post-v1 roadmap](docs/ROADMAP.md) — planned first milestone, in delivery order
+
+- [17 · Production VP9 export optimization](docs/specs/active/17-vp9-export-optimization.md)
+- [18 · GPU capabilities and graceful degradation](docs/specs/active/18-gpu-capabilities-degradation.md)
+- [19 · Real-time performance diagnostics](docs/specs/active/19-performance-diagnostics.md)
+- [20 · Performance regression and resource profiling](docs/specs/active/20-performance-regression.md)
+- [21 · Visual customization and editable gradients](docs/specs/active/21-visual-customization.md)
+- [22 · Vorticity confinement](docs/specs/active/22-vorticity-confinement.md)
 
 ```text
     ┌→ 01 → 02 ─┐
@@ -80,6 +89,9 @@ The graph shows the original prerequisite chains. Each spec lists its direct dep
 
 ```text
 06–10, 12 → 13 → 14 → 15 → 16 ← 11
+16 → 17 ──────────┐
+14 → 18 → 19 ─────┴→ 20 → 21 → 22
+16 ───────↑
 ```
 
 Spec 15 covers PR scanning, independent detector checksums and corner parity. Spec 16 records outstanding hardware measurements and evaluates possible optimizations before any production changes.
@@ -93,7 +105,7 @@ Spec 15 covers PR scanning, independent detector checksums and corner parity. Sp
 | v1.1 | 07 | Optional mode interface verified with a fixture |
 | v1.2–1.4 | 08–10 | Optional chemical, trail and branching simulations |
 
-Allow roughly 8–10 weeks part-time for 01–06 plus one week for evidence. Revisit this estimate after the three experiments in 00. Optional modes never gate v1. Defer vorticity confinement, shader caching, alternative pressure solvers and registry restructuring until there is a measured need. A later independent Rust reference could reuse the fixtures for native benchmarking. MediaPipe tracking uses WASM in v1. A WASM build of the Rust solver, a language rewrite and cloud storage are outside v1.
+The [roadmap](docs/ROADMAP.md) tracks the audit findings, hardware gaps and conditions for revisiting deferred work. Spec 22 will evaluate optional vorticity confinement against numerical and performance budgets. Shader caching, pressure solver changes and registry restructuring still require evidence. Native Rust and WASM remain exploratory. The application stays local-first.
 
 ## Repository onboarding
 
@@ -128,6 +140,13 @@ Laptop configuration checked locally. Desktop details are provisional. Verify th
 | Recording limits and version compatibility | 13 | 14, 16 | Atomic imports and complete recorded ticks |
 | Accessibility checks and browser policy | 14 | 15–16 | Both production pages and optional features |
 | Build integrity and corner parity | 15 | 16 | Verified assets and unchanged solver tolerances |
+| Hardware investigation | 16 | 17, 19–20, 22 | Immutable reference evidence and open device matrix |
+| VP9 batching (planned) | 17 | 20 | Bounded writer behind the existing Frames interface |
+| Graphics capabilities (planned) | 18 | 19–22 | Shared probe outcomes, local fallback and preserved clips |
+| Live metrics (planned) | 19 | 20 | Bounded local aggregates independent of recorded inputs |
+| Performance comparisons (planned) | 20 | 21–22 | Matched workloads, explicit identities and resource lifetimes |
+| Gradient brush (planned) | 21 | 22 | New dye only and version 5 feature detection |
+| Confinement (planned) | 22 | Future field views | Optional pre-projection force and version 6 playback |
 
 ## Differential Oracle Contract
 
