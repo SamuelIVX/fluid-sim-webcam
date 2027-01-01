@@ -1,5 +1,7 @@
 # Where the GPU pulls ahead
 
+See the [hardware follow-up](./hardware/README.md) for repeated measurements, experimental variants and remaining device coverage.
+
 On an Apple M4 the CPU finished a 128² tick in 1.9 ms. Doubling the grid to 256² put the GPU ahead. At 1024² the CPU took **15.09 times as long**. The GPU measurement includes waiting for each tick to finish.
 
 [Download the 2048² replay](./replay.webm) · [Inspect the samples](./sweep.json) · [Open the CSV](./sweep.csv) · [Spec 11](../specs/active/11-evidence-artifact.md)

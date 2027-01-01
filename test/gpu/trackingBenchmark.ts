@@ -140,6 +140,7 @@ export async function compare(source: string, mode: "worker" | "main" | "off") {
     if (solver.gl.isContextLost()) throw new Error("GPU context lost");
     function stats(values: number[]) {
       if (!values.length) return null;
+      const samplesUs = values.map((ms) => Math.round(ms * 1000));
       values.sort((a, b) => a - b);
       const at = (q: number) => values[Math.ceil(values.length * q) - 1];
       return {
@@ -147,6 +148,7 @@ export async function compare(source: string, mode: "worker" | "main" | "off") {
         p95: at(0.95),
         p99: at(0.99),
         samples: values.length,
+        samplesUs,
       };
     }
     const gl = solver.gl;
@@ -173,5 +175,160 @@ export async function compare(source: string, mode: "worker" | "main" | "off") {
     worker?.terminate();
     detector?.close();
     solver.dispose();
+  }
+}
+
+// A generated track and a deterministic worker exercise the real camera and
+// queue lifecycle. No user media or detector data enters this experiment.
+export async function workerRecoveryStudy() {
+  const { HandTracker } = await import("../../src/tracking/HandTracker");
+  const video = document.createElement("video");
+  video.muted = true;
+  document.body.append(video);
+  const source = document.createElement("canvas");
+  source.width = 640;
+  source.height = 480;
+  const ctx = source.getContext("2d");
+  if (!ctx) throw new Error("Missing synthetic source");
+  let paused = false,
+    delay = 10,
+    terminated = 0;
+  const timer = setInterval(() => {
+    if (paused) return;
+    ctx.fillStyle = performance.now() % 100 < 50 ? "blue" : "black";
+    ctx.fillRect(0, 0, 640, 480);
+  }, 33);
+  const tracks: MediaStreamTrack[] = [];
+  const NativeWorker = window.Worker;
+  const urls: string[] = [];
+  const devices = navigator.mediaDevices;
+  const original = Object.getOwnPropertyDescriptor(devices, "getUserMedia");
+  Object.defineProperty(devices, "getUserMedia", {
+    configurable: true,
+    value: async () => {
+      const stream = source.captureStream(30);
+      tracks.push(...stream.getTracks());
+      return stream;
+    },
+  });
+  window.Worker = class extends NativeWorker {
+    constructor() {
+      const url = URL.createObjectURL(
+        new Blob(
+          [
+            `
+ postMessage({type:'ready'});
+ onmessage=({data})=>{
+ data.image.close();
+ setTimeout(()=>postMessage({type:'result',timestampMs:data.timestampMs,landmarks:[]}),${delay});
+ }`,
+          ],
+          { type: "text/javascript" },
+        ),
+      );
+      urls.push(url);
+      super(url);
+    }
+    override terminate() {
+      terminated++;
+      super.terminate();
+    }
+  };
+  const sleep = (ms: number) =>
+    new Promise((resolve) => setTimeout(resolve, ms));
+  const runs = [];
+  let losses: number[] = [],
+    errors: string[] = [];
+  let results = 0,
+    stale = 0,
+    stopped = false,
+    ready = 0,
+    cutoff = -Infinity,
+    failedAt = 0;
+  const tracker = new HandTracker(video, {
+    onReady() {
+      ready = performance.now();
+    },
+    onFrame(frame) {
+      if (stopped || frame.timestampMs <= cutoff) stale++;
+      results++;
+    },
+    onInactive() {
+      cutoff = performance.now();
+      losses.push(Math.round(cutoff - ready));
+    },
+    onError(error) {
+      failedAt = performance.now();
+      errors.push(error);
+    },
+  });
+  try {
+    for (const scenario of [
+      "normal",
+      "capture-gap",
+      "constrained",
+      "blocked",
+      "manual-retry",
+    ]) {
+      delay =
+        scenario === "blocked" ? 2500 : scenario === "constrained" ? 350 : 10;
+      losses = [];
+      errors = [];
+      results = stale = ready = failedAt = 0;
+      stopped = false;
+      cutoff = -Infinity;
+      const before = terminated;
+      await tracker.start();
+      for (let i = 0; i < 100 && !ready && !errors.length; i++) await sleep(50);
+      if (!ready) throw new Error("Synthetic worker did not start");
+      await sleep(1000);
+      paused = scenario === "capture-gap";
+      await sleep(650);
+      const beforeResume = results;
+      paused = false;
+      await sleep(1350);
+      const elapsedMs = Math.round((failedAt || performance.now()) - ready);
+      stopped = true;
+      if (scenario !== "blocked") tracker.stop();
+      await sleep(100);
+      const released = tracks.at(-1)?.readyState === "ended";
+      if (
+        !released ||
+        terminated - before !== 1 ||
+        stale ||
+        errors.join() !==
+          (scenario === "blocked" ? "Hand tracking timed out." : "")
+      )
+        throw new Error(`Recovery failure: ${scenario} ${errors.join()}`);
+      if (scenario !== "blocked" && !results)
+        throw new Error("No synthetic result");
+      if (
+        scenario === "capture-gap" &&
+        (!losses.length || results <= beforeResume)
+      )
+        throw new Error("Capture did not recover after the gap");
+      runs.push({
+        scenario,
+        delay,
+        elapsedMs,
+        results,
+        beforeResume,
+        losses,
+        errors,
+        released,
+        terminated: terminated - before,
+        stale,
+      });
+    }
+    return runs;
+  } finally {
+    tracker.dispose();
+    clearInterval(timer);
+    for (const track of tracks) track.stop();
+    video.remove();
+    window.Worker = NativeWorker;
+    for (const url of urls) URL.revokeObjectURL(url);
+    if (original) Object.defineProperty(devices, "getUserMedia", original);
+    else Reflect.deleteProperty(devices, "getUserMedia");
   }
 }

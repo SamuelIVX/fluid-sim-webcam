@@ -101,6 +101,8 @@ Allow roughly 8–10 weeks part-time for 01–06 plus one week for evidence. Rev
 
 ## Reference configurations
 
+The [hardware study](docs/evidence/hardware/README.md) covers completed frames, worker recovery and export tradeoffs. Three-frame VP9 batches are the leading optimization candidate. Physical response and cross-device acceptance remain open.
+
 | Target | Configuration | Measurements |
 | --- | --- | --- |
 | Laptop | Apple M4, 10-core GPU, 16 GiB, macOS 27.3.1, Chrome 159.0.8154.113 | 02 fluid budget, 05 tracking and response, 06 export |

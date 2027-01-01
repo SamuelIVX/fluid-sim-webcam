@@ -81,6 +81,55 @@ try {
       );
   }
   switch (process.argv[2]) {
+    case "hardware": {
+      const capabilities = await page.evaluate(async () =>
+        (await import("/fluid-sim-webcam/test/gpu/hardware.ts")).capabilities(),
+      );
+      machine.gpu = capabilities.gpu;
+      if (
+        !machine.driver ||
+        /swiftshader|llvmpipe|masked|unknown/i.test(machine.gpu)
+      )
+        throw new Error("Hardware identity unavailable");
+      const fluid = await page.evaluate(async () =>
+        (await import("/fluid-sim-webcam/test/gpu/fixtures.ts")).budget(),
+      );
+      if (fluid.renderer !== machine.gpu) throw new Error("Renderer mismatch");
+      const swarm = capabilities.blend
+        ? await page.evaluate(async () =>
+            (await import("/fluid-sim-webcam/test/gpu/physarum.ts")).budget(),
+          )
+        : null;
+      const chemistry = [];
+      for (const n of [256, 512])
+        for (const active of [false, true]) {
+          console.log("Inspecting", n, active);
+          chemistry.push(
+            await page.evaluate(
+              async ({ n, active }) =>
+                (
+                  await import("/fluid-sim-webcam/test/gpu/hardware.ts")
+                ).chemistryInspectionCost(n, active),
+              { n, active },
+            ),
+          );
+        }
+      const recovery = await page.evaluate(async () =>
+        (
+          await import("/fluid-sim-webcam/test/gpu/trackingBenchmark.ts")
+        ).workerRecoveryStudy(),
+      );
+      await json("hardware.json", {
+        machine,
+        capabilities,
+        fluid,
+        swarm,
+        chemistry,
+        recovery,
+      });
+      console.log(machine, fluid.median, swarm?.median, recovery);
+      break;
+    }
     case "sweep": {
       const { csv, table, ...raw } = await page.evaluate(
         async (machine) =>
@@ -152,6 +201,7 @@ try {
       );
       break;
     }
+    case "vp9":
     case "art": {
       const motion = await readFile("docs/evidence/motion.json", "utf8");
       const digest = sha(motion);
@@ -201,6 +251,56 @@ try {
         }
       }, 200);
       try {
+        if (process.argv[2] === "vp9") {
+          const variant = process.argv[3];
+          if (
+            variant !== "baseline" &&
+            variant !== "quality" &&
+            variant !== "batch"
+          )
+            throw new Error("Choose baseline, quality or batch");
+          const result = await page.evaluate(
+            async ({ motion, variant }) =>
+              (
+                await import("/fluid-sim-webcam/test/gpu/exportStudy.ts")
+              ).exportStudy(motion, variant),
+            { motion, variant },
+          );
+          clearInterval(timer);
+          if (
+            !result.sheet ||
+            samplingError ||
+            !Number.isFinite(peakKiB) ||
+            peakKiB <= 0
+          )
+            throw new Error("Incomplete VP9 measurement");
+          const { sheet, ...report } = result;
+          const cancellations = [];
+          for (const cancel of /** @type {const} */ (["encode", "write"])) {
+            const check = await page.evaluate(
+              async ({ motion, variant, cancel }) =>
+                (
+                  await import("/fluid-sim-webcam/test/gpu/exportStudy.ts")
+                ).exportStudy(motion, variant, cancel),
+              { motion, variant, cancel },
+            );
+            if (check.cancel !== cancel)
+              throw new Error("Missing cancellation");
+            cancellations.push(check);
+          }
+          await save(
+            `${variant}.png`,
+            Buffer.from(sheet.split(",")[1] ?? "", "base64"),
+          );
+          await json(`${variant}.json`, {
+            ...identity,
+            peakKiB,
+            ...report,
+            cancellations,
+          });
+          console.log(variant, report.renderMs, report.bytes, peakKiB);
+          break;
+        }
         const { url, sheet, ...report } = await page.evaluate(
           async (text) =>
             (await import("/fluid-sim-webcam/test/gpu/evidenceArt.ts")).art(
@@ -239,7 +339,7 @@ try {
       break;
     }
     default:
-      throw new Error("Choose sweep, tracking, fixture or art");
+      throw new Error("Choose hardware, sweep, tracking, fixture, vp9 or art");
   }
 } finally {
   await browser?.close();
