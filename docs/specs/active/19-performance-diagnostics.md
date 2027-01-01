@@ -60,7 +60,7 @@ Compute export frames per active second and remaining frames divided by that pos
 - [verified] `FluidApp` exposes dropped-tick discontinuities. The existing motion diagnostics wrapper contains a recording and explicitly supplied device details.
 - [verified] The evidence harness separates tracking timings from physical response measurements.
 - [verified] CPU and WebGL2 expose local aggregates while Performance is open. The observer parity fixture compares recordings, full velocity and dye fields, draws and readbacks at the same tick inputs.
-- [verified] Apple M4, Chrome via ANGLE Metal. Run `GPU_HARDWARE=1 PERFORMANCE_BUDGET=1 npm run test:gpu -- -g 'observerParity|tickAssignment'`. Each arm uses the Spec 11 display fixture (512² grid, 1920 × 1080 display, 60 warmups and 300 completed intervals). The paired median overhead was 0%, within the 5% budget. This measures the observer on that workload only.
+- [verified] Apple M4, Chrome via ANGLE Metal. Run `GPU_HARDWARE=1 PERFORMANCE_BUDGET=1 npm run test:gpu -- -g 'observerParity|tickAssignment'`. Each arm uses the Spec 11 display fixture (512² grid, 1920 × 1080 display, 60 warmups and 300 completed intervals). The initial paired median overhead was 0%. After adjusting the chart spacing and renderer checks, the final repeat measured −2%. Both passed the 5% budget. The small negative difference is consistent with run-to-run variation. This measures the observer on that workload only.
 
 - [unverified] Other hardware and browser combinations remain open. Live metrics omit optional GPU timing. The benchmark uses the existing completion fence.
 
@@ -74,6 +74,9 @@ Compute export frames per active second and remaining frames divided by that pos
 | Closed then open | 5.0 | 5.0 | 0% |
 | Open then closed | 5.0 | 5.0 | 0% |
 | Closed then open | 5.0 | 5.1 | +2% |
+| Repeat · closed then open | 5.0 | 4.8 | −4% |
+| Repeat · open then closed | 5.0 | 4.9 | −2% |
+| Repeat · closed then open | 4.8 | 4.8 | 0% |
 
 ## Constraints
 

@@ -25,6 +25,15 @@ export interface Machine {
   driver: string;
   browser: string;
 }
+// Reject masked adapters and known software renderers in physical GPU reports.
+export function eligibleRenderer(renderer: string) {
+  return (
+    !!renderer.trim() &&
+    !/masked|unknown|swiftshader|llvmpipe|microsoft basic render driver|\bwarp\b|unavailable|^webgl/i.test(
+      renderer,
+    )
+  );
+}
 export function identified(
   machine: Machine,
   source: Source,
@@ -45,10 +54,7 @@ export function identified(
     source.version < 1
   )
     return false;
-  if (
-    /masked|unknown|swiftshader|llvmpipe|unavailable|^webgl/i.test(machine.gpu)
-  )
-    return false;
+  if (!eligibleRenderer(machine.gpu)) return false;
   if (source.kind === "fixed")
     return Boolean(
       source.reference?.trim() &&

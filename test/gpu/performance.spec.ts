@@ -1,5 +1,7 @@
 // Opt-in physical GPU budget. Software rendering cannot qualify.
+
 import { expect, test } from "@playwright/test";
+import { eligibleRenderer } from "../../src/evidence/perfHarness";
 
 test("observerParity measures three paired display runs", async ({ page }) => {
   test.skip(process.env.PERFORMANCE_BUDGET !== "1");
@@ -9,7 +11,7 @@ test("observerParity measures three paired display runs", async ({ page }) => {
     (await import("./evidence.ts" as string)).observerOverhead(),
   );
   console.log(JSON.stringify({ renderer, pairs }));
-  expect(renderer).not.toMatch(/swiftshader|llvmpipe/i);
+  expect(eligibleRenderer(renderer)).toBe(true);
   expect(pairs).toHaveLength(3);
   expect(
     pairs

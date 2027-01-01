@@ -57,11 +57,18 @@ export function performancePanel(workload: () => Workload) {
       history = current.history();
     title.textContent = `${format(s.fps, "FPS")} · ${s.frameIntervals}/300 intervals`;
     const max = Math.max(1, ...history);
+    const spacing = 300 / Math.max(1, history.length - 1);
     graph.setAttribute(
       "points",
       history
-        .map((ms, i) => `${300 - history.length + i},${63 - (62 * ms) / max}`)
+        .map((ms, i) => `${spacing * i},${63 - (62 * ms) / max}`)
         .join(" "),
+    );
+    row(
+      "Range",
+      history.length
+        ? `${format(Math.min(...history), "")}–${format(Math.max(...history), "ms")}`
+        : "Unavailable",
     );
     row("Median", format(s.intervalMs?.median, "ms"));
     row("P95", format(s.intervalMs?.p95, "ms"));
