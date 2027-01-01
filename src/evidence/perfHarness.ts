@@ -1,4 +1,5 @@
 // Time completed ticks, including synchronization but excluding diagnostic snapshots.
+import { stats } from "../app/performance";
 import {
   benchmarkInput,
   type EventInput,
@@ -60,13 +61,8 @@ export function identified(
     Number.isSafeInteger(source.seed)
   );
 }
-export function stats(samples: number[]) {
-  if (!samples.length || samples.some((x) => !Number.isFinite(x) || x <= 0))
-    return null;
-  const sorted = [...samples].sort((a, b) => a - b);
-  const at = (p: number) => Number(sorted[Math.ceil(p * sorted.length) - 1]);
-  return { median: at(0.5), p95: at(0.95), p99: at(0.99), fps: 1000 / at(0.5) };
-}
+
+export { stats };
 export interface Runner {
   precision: string;
   step(input: EventInput): void | Promise<void>;

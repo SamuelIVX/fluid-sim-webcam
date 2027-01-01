@@ -1,6 +1,7 @@
 // Wire the mouse-only CPU demo independently of WebGL support.
 
 import { motionPreference } from "./app/motionPreference";
+import { performancePanel } from "./app/performancePanel";
 import { type GraphicsStatus, graphicsStatus } from "./capabilities";
 import { LiveClock } from "./common/LiveClock";
 import { demoParams, drag, paint, pointerDrag } from "./cpu/cpuDemo";
@@ -8,7 +9,6 @@ import { makeGrid } from "./cpu/FluidGridCPU";
 import { captureFields, type Snapshot, step } from "./cpu/solver";
 import { trackingPanel } from "./trackingPanel";
 
-trackingPanel();
 const messages: Record<GraphicsStatus, string> = {
   "no-webgl2":
     "WebGL2 unavailable. Check your browser’s hardware acceleration settings.",
@@ -38,6 +38,17 @@ if (!canvas || !ctx || !view || !pause || !clear || !stir || !scale || !counter)
   throw new Error("Missing CPU demo controls");
 let grid = makeGrid();
 let clock = new LiveClock();
+const monitor = performancePanel(() => ({
+  backend: "CPU",
+  mode: "Fluid",
+  grid: grid.N,
+  precision: "Float32 · Gauss–Seidel",
+  capabilities: messages[status],
+  // Twelve solver arrays, five field snapshots and the displayed RGBA image.
+  storageBytes: grid.u.byteLength * 17 + image.data.byteLength,
+  sweeps: demoParams.iters,
+}));
+trackingPanel(() => monitor.current);
 const image = ctx.createImageData(grid.N, grid.N);
 let fields: Snapshot;
 let paused = false;
@@ -72,6 +83,7 @@ function swirl() {
   render();
 }
 const sync = () => {
+  monitor.reset();
   previous = undefined;
   clock.suspend(paused || document.hidden);
   pause.textContent = paused ? "Resume" : "Pause";
@@ -118,7 +130,19 @@ clear.addEventListener("click", () => {
 document.addEventListener("visibilitychange", sync);
 function frame(ms: number) {
   const start = clock.tick;
-  clock.advance(ms, advance);
+  let dropped = 0;
+  const metrics = monitor.current;
+  clock.advance(
+    ms,
+    advance,
+    metrics
+      ? (count) => {
+          dropped = count;
+        }
+      : undefined,
+  );
+  if (!paused && !document.hidden)
+    metrics?.frame(ms, clock.tick - start, dropped);
   if (clock.tick !== start) render();
   requestAnimationFrame(frame);
 }

@@ -83,6 +83,7 @@ test("accessibleStates covers both engines and recovery paths", async ({
   await expect(page.locator("#save")).toBeVisible();
   await page.locator("#support > summary").press("Enter");
   await expect(page.locator("#picker-support")).toContainText("Unavailable");
+  await page.locator("#performance summary").press("Enter");
   await scan("expanded");
   await page.locator("#webm").click();
   await expect(page.locator("#session-status")).toContainText(

@@ -14,6 +14,10 @@ The [CPU demo](https://samuelivx.github.io/fluid-sim-webcam/) lets you inspect t
 
 Open **Device support** in the studio to see which modes have run successfully, the pressure precision, export limits and browser support for camera and file access. Checking support never opens the camera. A mode marked **Check on selection** still needs to start on your device.
 
+Open **Performance** on either page for the last 300 browser frame intervals, tick rates, dropped ticks, workload and estimated storage. FPS includes browser scheduling. The tracking delay runs from the video callback to submission of a frame using that input. Neither number measures GPU completion or physical latency. Leave the panel open when exporting to see frames per second and estimated time remaining.
+
+**Reset stats** starts a fresh window without changing the simulation. Closing the panel stops measurements. **Save summary** downloads aggregate timings and workload settings locally. It excludes recordings, camera input and device identifiers.
+
 If a live mode fails a graphics check, the studio stops recording and tries another WebGL2 mode with a fresh tank. Choose **Retry mode** to try the original again. If none can start, keep the tab open and choose **Save JSON** before leaving for the CPU demo. Replay always uses the recorded modes.
 
 ## Record and replay
@@ -147,7 +151,7 @@ Laptop configuration checked locally. Desktop details are provisional. Verify th
 | Hardware investigation | 16 | 17, 19–20, 22 | Immutable reference evidence and open device matrix |
 | VP9 batching | 17 | 20 | Bounded writer behind the existing Frames interface |
 | Graphics capabilities | 18 | 19–22 | Shared probe outcomes, local fallback and preserved clips |
-| Live metrics (planned) | 19 | 20 | Bounded local aggregates independent of recorded inputs |
+| Live metrics | 19 | 20 | Bounded local aggregates independent of recorded inputs |
 | Performance comparisons (planned) | 20 | 21–22 | Matched workloads, explicit identities and resource lifetimes |
 | Gradient brush (planned) | 21 | 22 | New dye only and version 5 feature detection |
 | Confinement (planned) | 22 | Future field views | Optional pre-projection force and version 6 playback |

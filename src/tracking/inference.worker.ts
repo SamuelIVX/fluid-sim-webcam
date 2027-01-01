@@ -10,8 +10,11 @@ loadDetector()
     self.onmessage = ({ data }: MessageEvent<RequestFrame>) => {
       const { image, timestampMs } = data;
       try {
+        const start = data.measure ? performance.now() : undefined;
         const { landmarks } = detector.detectForVideo(image, timestampMs);
-        send({ type: "result", timestampMs, landmarks });
+        const result: Result = { type: "result", timestampMs, landmarks };
+        if (start !== undefined) result.inferenceMs = performance.now() - start;
+        send(result);
       } catch {
         send({ type: "error" });
       } finally {

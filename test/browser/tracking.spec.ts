@@ -48,6 +48,7 @@ test("localCapture defers detector downloads, detects empty frames and releases 
   expect(await tracks()).toEqual([]);
   const initial = await measure(requests.splice(0));
   expect(withinBudget(initial, [], true)).toBe(true);
+  await page.locator("#performance summary").click();
   await page.locator("#camera").click();
   await expect(page.locator("#camera-status")).toHaveText(
     "No hands detected.",
@@ -55,8 +56,10 @@ test("localCapture defers detector downloads, detects empty frames and releases 
   );
   await expect(page.locator("video")).toBeVisible();
   expect(await tracks()).toEqual(["live"]);
+  await expect(page.locator("#performance")).toContainText("results/s");
   await page.locator("#camera").click();
   expect(await tracks()).toEqual(["ended"]);
+  await expect(page.locator("#performance")).not.toContainText("results/s");
   await expect(page.locator("video")).toBeHidden();
   const timing = await page.evaluate(() =>
     performance.getEntriesByType("resource").map((e) => ({

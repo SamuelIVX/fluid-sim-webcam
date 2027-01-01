@@ -143,11 +143,14 @@ test("abortExport discards pending PNG writes on cancellation", async ({
       }),
     });
   });
+  await page.locator("#performance summary").click();
   await load(page, clip(120));
   await page.locator("#png").click();
   const body = page.locator("body");
   await expect(body).toHaveAttribute("data-written", "true");
+  await expect(page.locator("#export-rate")).toBeVisible();
   await page.locator("#cancel").click();
+  await expect(page.locator("#export-rate")).toBeEmpty();
   await expect(body).toHaveAttribute("data-aborted", "true");
   await expect(page.locator("#session-status")).toHaveText("Cancelled.");
   await expect(body).not.toHaveAttribute("data-closed", "true");
@@ -778,6 +781,7 @@ test("preserveMotionOnLoss keeps a previous unsaved clip and rechecks support tw
 test("a failed mode switch seals only completed ticks before automatic fallback", async ({
   page,
 }) => {
+  await page.locator("#performance summary").click();
   await page.locator("#simulation").selectOption("grayscott");
   await page.locator("#pause").click();
   await page.locator("#record").click();

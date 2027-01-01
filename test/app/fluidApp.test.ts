@@ -1,6 +1,7 @@
 // Drive the app with browser timestamps and inspect the exact solver submissions.
 import { expect, test, vi } from "vitest";
 import { FluidApp } from "../../src/app/FluidApp";
+import { Metrics } from "../../src/app/performance";
 import { brush } from "../../src/app/SplatController";
 import { parity } from "../../src/common/params";
 import type { HandFrame } from "../../src/tracking/types";
@@ -217,4 +218,25 @@ test("resize rejects delayed camera frames and starts fresh at the new resolutio
       gridVel: { x: 0, y: 0 },
     }),
   );
+});
+
+test("only consumed camera input reaches submission timing and expired ticks count once", () => {
+  const { app } = setup();
+  const m = new Metrics();
+  const clock = vi.spyOn(performance, "now").mockReturnValue(1031);
+  try {
+    app.frame(1000, m);
+    app.hand(hand(1001));
+    app.hand(hand(1011, 0.4));
+    app.hand(hand(1120, 0.6));
+    app.frame(1017, m);
+    expect(m.summary()).toMatchObject({
+      submissions: 1,
+      captureToSubmissionMs: expect.closeTo(20, 8),
+    });
+    app.frame(2017, m);
+    expect(m.summary()).toMatchObject({ droppedTicks: 55, submissions: 1 });
+  } finally {
+    clock.mockRestore();
+  }
 });

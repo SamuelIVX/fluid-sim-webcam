@@ -113,3 +113,65 @@ export async function sweep(environment: Machine) {
     table: table(rows),
   };
 }
+
+// Use the Spec 11 display workload and its completion fence for both arms.
+export async function observerOverhead() {
+  const { performancePanel } = await import("../../src/app/performancePanel");
+  const gl = canvas().getContext("webgl2");
+  const debug = gl?.getExtension("WEBGL_debug_renderer_info");
+  if (!gl || !debug) throw new Error("No renderer identity");
+  const renderer = gl.getParameter(debug.UNMASKED_RENDERER_WEBGL);
+  const details = document.createElement("details");
+  details.id = "performance";
+  details.append(document.createElement("summary"));
+  document.body.append(details);
+  let precision = "";
+  const monitor = performancePanel(() => ({
+    backend: "WebGL2",
+    mode: "Fluid",
+    grid: 512,
+    precision,
+    sweeps: 30,
+    capabilities: "Float targets supported",
+    storageBytes: 40 * 512 ** 2 + 16 * 1920 * 1080,
+  }));
+  async function arm(enabled: boolean) {
+    if (details.open !== enabled) {
+      const ready = new Promise<void>((resolve) =>
+        details.addEventListener("toggle", () => resolve(), { once: true }),
+      );
+      details.open = enabled;
+      await ready;
+    }
+    const display = runner("display", 512);
+    precision = display.precision;
+    monitor.reset();
+    const measurement = await measure(
+      {
+        ...display,
+        async step(event) {
+          await display.step(event);
+          monitor.current?.frame(performance.now(), 1);
+        },
+      },
+      benchmarkInput(512),
+    );
+    const median = stats(measurement.times)?.median;
+    if (
+      !median ||
+      measurement.times.length !== 300 ||
+      (enabled && monitor.current?.history().length !== 300)
+    )
+      throw new Error("Incomplete observer measurement");
+    return median;
+  }
+  const pairs = [];
+  for (const first of [false, true, false]) {
+    const a = await arm(first),
+      b = await arm(!first);
+    const on = first ? a : b,
+      off = first ? b : a;
+    pairs.push({ on, off, percent: 100 * (on / off - 1) });
+  }
+  return { renderer, pairs };
+}

@@ -1,14 +1,18 @@
 // Keep pointer controls independent. Import tracking code only after a deliberate click.
+import type { Metrics } from "./app/performance";
 import type { HandTracker } from "./tracking/HandTracker";
 
 import type { HandFrame } from "./tracking/types";
 
-export function trackingPanel(controls?: {
-  start: () => void;
-  frame: (frame: HandFrame) => void;
-  stop: () => void;
-  inactive: () => void;
-}) {
+export function trackingPanel(
+  metrics: () => Metrics | undefined,
+  controls?: {
+    start: () => void;
+    frame: (frame: HandFrame) => void;
+    stop: () => void;
+    inactive: () => void;
+  },
+) {
   const button = document.querySelector<HTMLButtonElement>("#camera");
   const message = document.querySelector("#camera-status");
   const preview = document.querySelector("video");
@@ -19,6 +23,7 @@ export function trackingPanel(controls?: {
   let generation = 0;
   const stop = (reason = "Camera off.") => {
     generation++;
+    metrics()?.stopTracking(performance.now());
     controls?.stop();
     enabled = false;
     tracker?.dispose();
@@ -45,11 +50,17 @@ export function trackingPanel(controls?: {
       const { HandTracker } = await import("./tracking/HandTracker");
       if (id !== generation) return;
       tracker = new HandTracker(preview, {
+        measuring: () => !!metrics(),
         onReady: () => {
           preview.hidden = false;
           message.textContent = "Looking for hands…";
         },
         onFrame: (frame) => {
+          metrics()?.result(
+            performance.now(),
+            frame.inferenceMs,
+            frame.timestampMs,
+          );
           controls?.frame(frame);
           const text = frame.hands.length
             ? `Tracking ${frame.hands.length === 1 ? "one hand" : "two hands"}`
@@ -57,6 +68,7 @@ export function trackingPanel(controls?: {
           if (message.textContent !== text) message.textContent = text;
         },
         onInactive: () => {
+          metrics()?.stopTracking(performance.now());
           controls?.inactive();
           message.textContent = "Tracking paused. Waiting for a fresh frame…";
         },
