@@ -22,7 +22,7 @@ Fluid-only recordings keep the version 1 JSON format. Gray–Scott requires vers
 
 Keep the original settings to reproduce a run on the same device. A larger simulation grid or more pressure sweeps can change the flow. Output size controls the image dimensions independently. Timing stays at 60 ticks per second, even if rendering takes longer.
 
-Use desktop Chrome on HTTPS or localhost for streaming file saves. **Save WebM** uses VP9. **PNG archive** saves numbered frames and a timing manifest for up to 120 frames, or 32 at 2048². Without a streaming file picker you can still save JSON and replay locally.
+Use desktop Chrome on HTTPS or localhost for streaming file saves. **Save WebM** uses VP9 in batches of up to three frames. You can cancel until the final Saving step, when the file closes. **PNG archive** saves numbered frames and a timing manifest for up to 120 frames, or 32 at 2048². Without a streaming file picker you can still save JSON and replay locally.
 
 **Local diagnostics** saves a copy of the motion, settings, seeds and build revision. Preview optional browser and GPU details before saving. Nothing is uploaded. Review the file before sharing it.
 
@@ -70,7 +70,7 @@ Audit follow-up merged. Hardware coverage remains partial.
 - [15 · CI, supply-chain integrity and numerical verification](docs/specs/active/15-ci-integrity-verification.md)
 - [16 · Hardware validation and performance investigation](docs/specs/active/16-hardware-performance.md)
 
-[Post-v1 roadmap](docs/ROADMAP.md) — planned first milestone, in delivery order
+[Post-v1 roadmap](docs/ROADMAP.md) — first milestone, in delivery order
 
 - [17 · Production VP9 export optimization](docs/specs/active/17-vp9-export-optimization.md)
 - [18 · GPU capabilities and graceful degradation](docs/specs/active/18-gpu-capabilities-degradation.md)
@@ -113,7 +113,7 @@ The [roadmap](docs/ROADMAP.md) tracks the audit findings, hardware gaps and cond
 
 ## Reference configurations
 
-The [hardware study](docs/evidence/hardware/README.md) covers completed frames, worker recovery and export tradeoffs. Three-frame VP9 batches are the leading optimization candidate. Physical response and cross-device acceptance remain open.
+The [hardware study](docs/evidence/hardware/README.md) covers completed frames, worker recovery and export tradeoffs. [Production VP9 batching](docs/evidence/vp9/README.md) reduced export time by a median 30.8% in three paired M4 runs. Physical response and cross-device acceptance remain open.
 
 | Target | Configuration | Measurements |
 | --- | --- | --- |
@@ -141,7 +141,7 @@ Laptop configuration checked locally. Desktop details are provisional. Verify th
 | Accessibility checks and browser policy | 14 | 15–16 | Both production pages and optional features |
 | Build integrity and corner parity | 15 | 16 | Verified assets and unchanged solver tolerances |
 | Hardware investigation | 16 | 17, 19–20, 22 | Immutable reference evidence and open device matrix |
-| VP9 batching (planned) | 17 | 20 | Bounded writer behind the existing Frames interface |
+| VP9 batching | 17 | 20 | Bounded writer behind the existing Frames interface |
 | Graphics capabilities (planned) | 18 | 19–22 | Shared probe outcomes, local fallback and preserved clips |
 | Live metrics (planned) | 19 | 20 | Bounded local aggregates independent of recorded inputs |
 | Performance comparisons (planned) | 20 | 21–22 | Matched workloads, explicit identities and resource lifetimes |

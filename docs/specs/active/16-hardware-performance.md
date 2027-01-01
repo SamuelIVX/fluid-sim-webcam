@@ -84,7 +84,7 @@ For completed-frame comparisons, precompute identical input streams and use 60 w
 
 - [verified] M4 Chrome trials cover completed frames, synthetic recovery, guard cost and VP9. Hardware acceptance remains partial. See the [hardware study](../../evidence/hardware/README.md).
 - [verified] The existing report separates synthetic tracking from physical latency. The M4 clip and field evidence do not establish mobile, Radeon or live hand performance.
-- [verified] Spec 03 defines termination and manual retry. Spec 08 checks each tick before display. The VP9 writer flushes each frame.
+- [verified] Spec 03 defines termination and manual retry. Spec 08 checks each tick before display. The Spec 16 baseline flushed each frame. [17](17-vp9-export-optimization.md) retains that writer as a test fixture and batches production exports.
 - [unverified] Physical results, second-device measurements, mobile endurance and hidden-tab recovery remain open.
 
 ## Tests

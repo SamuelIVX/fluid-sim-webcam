@@ -122,6 +122,8 @@ GPU_HARDWARE=1 npm run test:gpu -- lsystem.spec.ts
 RECOVERY_STUDY=1 GPU_HARDWARE=1 npm run test:gpu -- --headed -g workerRecoveryStudy
 ```
 
+For [Spec 17](docs/evidence/vp9/README.md#reproduce), `baseline` uses the frozen single-frame writer, `quality` changes only its latency mode and `batch` exercises the production writer. The original experimental writer remains reproducible at the revision recorded in the Spec 16 data.
+
 For Firefox, run `npx playwright install firefox`, `npm run build` and `PLATFORM_STUDY=firefox npm run test:browser -- platform.spec.ts`. Check Safari automation availability with `safaridriver --version`. Record skipped sessions and absent visibility events as unverified.
 
 Follow the [hardware protocol](docs/evidence/hardware/README.md). Preserve machine and revision information. Review samples before publication. The retained JSONL files separate the hardware header from each chemistry group, tracking metadata from individual paths and each VP9 run from its peers. Recalculate the committed tables and verify the comparison digest with `npm test -- --maxWorkers=2 test/evidence`.
