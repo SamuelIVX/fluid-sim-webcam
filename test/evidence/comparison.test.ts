@@ -1,4 +1,8 @@
 // Fixed observations exercise the offline comparison contract without hardware.
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test } from "vitest";
 import {
   compareEvidence,
@@ -34,7 +38,7 @@ function run(pair: number, candidate = false, median = 100, p95 = 200) {
         grid: 128,
         tracking: "off",
         fixture: { seed: 17 },
-        settings: { sweeps: Number(30) },
+        settings: { sweeps: 30 },
         memoryMethod: "none",
         warmup: 60,
         metrics: {
@@ -118,4 +122,86 @@ test("rejectMixedHosts suppresses percentages and lists all incompatible fields"
   for (const key of ["gpu", "driver", "protocol", "sweeps"])
     expect(result.reasons.join()).toContain(key);
   expect(JSON.stringify(result)).not.toContain("percent");
+});
+
+// Exercise the shipped command as a subprocess, including legacy input and exit codes.
+test("compare-evidence writes only JSON and preserves both input files", () => {
+  const directory = mkdtempSync(join(tmpdir(), "comparison-"));
+  try {
+    const left = join(directory, "left.json"),
+      right = join(directory, "right.json");
+    const invoke = (candidate: unknown, exit: number) => {
+      const input = JSON.stringify(candidate);
+      writeFileSync(right, input);
+      const result = spawnSync(
+        process.execPath,
+        ["scripts/compare-evidence.mjs", left, right],
+        { encoding: "utf8" },
+      );
+      expect(result.status, result.stderr).toBe(exit);
+      expect(readFileSync(right, "utf8")).toBe(input);
+      expect(readFileSync(left, "utf8")).toBe(JSON.stringify(base()));
+      return JSON.parse(result.stdout);
+    };
+    writeFileSync(left, JSON.stringify(base()));
+    expect(invoke(after(120, 250), 0).status).toBe("regression");
+    const incompatible = after();
+    for (const item of incompatible)
+      Object.assign(item.observations[0].fixture, { seed: 18 });
+    expect(invoke(incompatible, 2).status).toBe("incompatible");
+    expect(invoke({ ...run(1), correct: false }, 1).status).toBe("invalid");
+    expect(invoke({ rows: [] }, 1).status).toBe("invalid");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+test("every machine and workload condition independently gates comparison", () => {
+  const ref = run(1, true);
+  const row = ref.observations[0];
+  for (const key of ["cpu", "gpu", "driver", "memory", "os", "browser"]) {
+    const machine = { ...ref.machine, [key]: "different" };
+    expect(
+      compareEvidence(run(1), { ...ref, machine }).reasons.join(),
+    ).toContain(key);
+  }
+  for (const [key, value] of Object.entries({
+    grid: 64,
+    mode: "plant",
+    canvas: [64, 64],
+    precision: "R16F",
+    backend: "CPU",
+    settings: { sweeps: 31 },
+    fixture: { seed: 44 },
+    tracking: "worker",
+    memoryMethod: "RSS",
+    warmup: 3,
+    metrics: { ...row.metrics, size: scalar(42, "count") },
+  })) {
+    const report = compareEvidence(run(1), {
+      ...ref,
+      observations: [{ ...row, [key]: value }],
+    });
+    expect(report.status, key).toBe("incompatible");
+    expect(report.reasons.join()).toContain(key);
+    expect(report.metrics).toEqual({});
+  }
+});
+test("zero timings, repeated order, gaps and disjoint pairs are inconclusive", () => {
+  const b = after(200, 300);
+  for (const r of b) r.order = 2;
+  expect(compareEvidence(base(), b).status).toBe("inconclusive");
+  const missing = [1, 2, 5];
+  expect(
+    compareEvidence(
+      missing.map((i) => run(i)),
+      missing.map((i) => run(i, true, 130)),
+    ).status,
+  ).toBe("inconclusive");
+  expect(compareEvidence(run(1), run(2, true)).status).toBe("inconclusive");
+  expect(
+    compareEvidence(
+      [1, 2, 3].map((n) => run(n, false, 0)),
+      after(),
+    ).metrics["fluid/frame/median"]?.pairs[0]?.percent,
+  ).toBeNull();
 });

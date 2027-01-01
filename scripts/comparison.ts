@@ -191,20 +191,23 @@ type Pair = {
   percent: number | null;
 };
 function classify(pairs: Pair[], threshold: number | null, complete: boolean) {
-  if (!complete || pairs.length < 3 || pairs.some((p) => p.baseline === 0))
-    return "inconclusive";
-  if (threshold === null) return "descriptive";
+  if (!complete || pairs.length < 3)
+    return {
+      status: "inconclusive",
+      reason: "Incomplete or non-alternating pairs",
+    };
+  if (pairs.some((p) => p.baseline === 0))
+    return { status: "inconclusive", reason: "Zero baseline" };
+  if (threshold === null) return { status: "descriptive" };
   const values = pairs.map((p) => p.baseline);
-  const spread = Math.max(...values) - Math.min(...values);
-  if (pairs.every((p) => p.delta === 0)) return "no-regression";
-  if (
-    pairs.some((p) => Math.abs(p.delta) <= spread) ||
-    (pairs.some((p) => p.delta > 0) && pairs.some((p) => p.delta < 0))
-  )
-    return "inconclusive";
-  return pairs.every((p) => 100 * p.delta > threshold * p.baseline)
-    ? "regression"
-    : "no-regression";
+  const range = Math.max(...values) - Math.min(...values);
+  if (pairs.every((p) => p.delta === 0)) return { status: "no-regression" };
+  if (pairs.some((p) => p.delta > 0) && pairs.some((p) => p.delta < 0))
+    return { status: "inconclusive", reason: "Conflicting directions" };
+  if (pairs.some((p) => Math.abs(p.delta) <= range))
+    return { status: "inconclusive", reason: "Change within baseline range" };
+  const flag = pairs.every((p) => 100 * p.delta > threshold * p.baseline);
+  return { status: flag ? "regression" : "no-regression" };
 }
 type ReportMetric = { unit: string; status: string; pairs: Pair[] };
 export function compareEvidence(baseline: unknown, candidate: unknown) {
@@ -245,7 +248,14 @@ export function compareEvidence(baseline: unknown, candidate: unknown) {
       (id) => left.has(`${n}/${id}`) && right.has(`${n}/${id}`),
     ),
   );
-  const runs = [left, right].map((map) => Object.fromEntries(map));
+  const describe = (records: Run[], values: typeof left) => ({
+    records: records.map(({ observations, ...metadata }) => ({
+      ...metadata,
+      workloads: observations.map(conditions),
+    })),
+    results: Object.fromEntries(values),
+  });
+  const runs = { baseline: describe(a, left), candidate: describe(b, right) };
   for (const id of workloads.keys()) {
     if (
       ![left, right].every((map) => numbers.some((n) => map.has(`${n}/${id}`)))
@@ -268,10 +278,14 @@ export function compareEvidence(baseline: unknown, candidate: unknown) {
       notes.add("Missing pair number");
       complete = false;
     }
-    const grouped = new Map<string, Pair[]>();
+    const grouped = new Map<string, ReportMetric>();
     for (const n of numbers) {
       const x = left.get(`${n}/${id}`),
         y = right.get(`${n}/${id}`);
+      if (!grouped.size) {
+        for (const [key, m] of Object.entries(x?.values ?? y?.values ?? {}))
+          grouped.set(key, { unit: m.unit, status: "inconclusive", pairs: [] });
+      }
       if (!x || !y) {
         complete = false;
         notes.add(`${id} missing pair ${n}`);
@@ -287,28 +301,26 @@ export function compareEvidence(baseline: unknown, candidate: unknown) {
         const value = y.values[key]?.value;
         if (value === undefined) throw new Error(`Missing metric ${key}`);
         const delta = value - m.value;
-        const pairs = grouped.get(key) ?? [];
-        pairs.push({
+        grouped.get(key)?.pairs.push({
           pair: n,
           baseline: m.value,
           candidate: value,
           delta,
           percent: m.value ? (100 * delta) / m.value : null,
         });
-        grouped.set(key, pairs);
-        metrics[key] = { unit: m.unit, status: "inconclusive", pairs };
       }
     }
-    for (const [key, pairs] of grouped) {
-      const metric = metrics[key];
-      if (!metric) throw new Error(key);
+    for (const [key, metric] of grouped) {
       const threshold =
         metric.unit !== "us" || key.endsWith("/p99")
           ? null
           : key.endsWith("/p95")
             ? 15
             : 10;
-      metric.status = classify(pairs, threshold, complete);
+      const decision = classify(metric.pairs, threshold, complete);
+      metrics[key] = { ...metric, ...decision };
+      if (decision.reason && threshold !== null)
+        notes.add(`${key}: ${decision.reason}`);
     }
   }
   if (matched.length < 3) notes.add("Fewer than three complete pairs");

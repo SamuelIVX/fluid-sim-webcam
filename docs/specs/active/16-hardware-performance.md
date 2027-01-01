@@ -82,6 +82,8 @@ For completed-frame comparisons, precompute identical input streams and use 60 w
 
 ## Current State
 
+- [verified] New measurements include [Spec 20](20-performance-regression.md) sidecars for offline comparison. Retained historical reports remain readable and lack the pairing metadata required by the new command.
+
 - [verified] M4 Chrome trials cover completed frames, synthetic recovery, guard cost and VP9. Hardware acceptance remains partial. See the [hardware study](../../evidence/hardware/README.md).
 - [verified] The existing report separates synthetic tracking from physical latency. The M4 clip and field evidence do not establish mobile, Radeon or live hand performance.
 - [verified] Spec 03 defines termination and manual retry. Spec 08 checks each tick before display. The Spec 16 baseline flushed each frame. [17](17-vp9-export-optimization.md) retains that writer as a test fixture and batches production exports.

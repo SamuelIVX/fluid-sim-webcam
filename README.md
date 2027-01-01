@@ -152,7 +152,7 @@ Laptop configuration checked locally. Desktop details are provisional. Verify th
 | VP9 batching | 17 | 20 | Bounded writer behind the existing Frames interface |
 | Graphics capabilities | 18 | 19–22 | Shared probe outcomes, local fallback and preserved clips |
 | Live metrics | 19 | 20 | Bounded local aggregates independent of recorded inputs |
-| Performance comparisons (planned) | 20 | 21–22 | Matched workloads, explicit identities and resource lifetimes |
+| [Performance comparisons](CONTRIBUTING.md#compare-performance-evidence) | 20 | 21–22 | Matched workloads, explicit identities and resource lifetimes |
 | Gradient brush (planned) | 21 | 22 | New dye only and version 5 feature detection |
 | Confinement (planned) | 22 | Future field views | Optional pre-projection force and version 6 playback |
 
