@@ -3,7 +3,7 @@ import { BlobSource, Input, VideoSampleSink, WEBM } from "mediabunny";
 import { verifyClip } from "../../src/evidence/perfHarness";
 import { playbackFactory } from "../../src/record/fluid";
 import { type Sink, video } from "../../src/record/media";
-import { OfflineRenderer } from "../../src/record/OfflineRenderer";
+import { OfflineRenderer, plan } from "../../src/record/OfflineRenderer";
 import { deserialize } from "../../src/record/serialize";
 import { createRegistry } from "../../src/sim/registry";
 import { watchResources } from "./operators";
@@ -173,6 +173,8 @@ export async function exportStudy(
       if (errors.length !== 3) throw new Error("Missing reference frames");
       return {
         variant,
+        submitted,
+        estimatedBytes: plan(r, options, 2048, live).bytes,
         frameLimit: variant === "batch" ? 3 : 1,
         size,
         renderMs,

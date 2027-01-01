@@ -72,6 +72,7 @@ export { stats };
 export interface Runner {
   precision: string;
   step(input: EventInput): void | Promise<void>;
+  verify?(): void;
   dispose(): void;
 }
 export type Backend = "cpu" | "gpu" | "display";
@@ -88,6 +89,7 @@ export async function measure(
       if (pending) await pending;
       if (!event.warmup) times.push(clock() - start);
     }
+    runner.verify?.();
     return { precision: runner.precision, times };
   } finally {
     runner.dispose();

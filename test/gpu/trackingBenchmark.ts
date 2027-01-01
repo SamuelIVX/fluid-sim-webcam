@@ -155,6 +155,8 @@ export async function compare(source: string, mode: "worker" | "main" | "off") {
     const debug = gl.getExtension("WEBGL_debug_renderer_info");
     return {
       renderer: gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),
+      precision:
+        solver.buffers.pressure.read.format === gl.R32F ? "R32F" : "R16F",
       browser: navigator.userAgent,
       mode,
       seconds,
