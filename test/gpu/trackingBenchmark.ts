@@ -237,6 +237,31 @@ export async function workerRecoveryStudy() {
   const sleep = (ms: number) =>
     new Promise((resolve) => setTimeout(resolve, ms));
   const runs = [];
+  let losses: number[] = [],
+    errors: string[] = [];
+  let results = 0,
+    stale = 0,
+    stopped = false,
+    ready = 0,
+    cutoff = -Infinity,
+    failedAt = 0;
+  const tracker = new HandTracker(video, {
+    onReady() {
+      ready = performance.now();
+    },
+    onFrame(frame) {
+      if (stopped || frame.timestampMs <= cutoff) stale++;
+      results++;
+    },
+    onInactive() {
+      cutoff = performance.now();
+      losses.push(Math.round(cutoff - ready));
+    },
+    onError(error) {
+      failedAt = performance.now();
+      errors.push(error);
+    },
+  });
   try {
     for (const scenario of [
       "normal",
@@ -247,73 +272,57 @@ export async function workerRecoveryStudy() {
     ]) {
       delay =
         scenario === "blocked" ? 2500 : scenario === "constrained" ? 350 : 10;
-      const losses: number[] = [],
-        errors: string[] = [];
-      let results = 0,
-        stale = 0,
-        stopped = false,
-        ready = 0,
-        cutoff = -Infinity,
-        failedAt = 0;
-      const tracker = new HandTracker(video, {
-        onReady() {
-          ready = performance.now();
-        },
-        onFrame(frame) {
-          if (stopped || frame.timestampMs <= cutoff) stale++;
-          results++;
-        },
-        onInactive() {
-          cutoff = performance.now();
-          losses.push(Math.round(cutoff - ready));
-        },
-        onError(error) {
-          failedAt = performance.now();
-          errors.push(error);
-        },
-      });
+      losses = [];
+      errors = [];
+      results = stale = ready = failedAt = 0;
+      stopped = false;
+      cutoff = -Infinity;
       const before = terminated;
-      try {
-        await tracker.start();
-        for (let i = 0; i < 100 && !ready && !errors.length; i++)
-          await sleep(50);
-        if (!ready) throw new Error("Synthetic worker did not start");
-        await sleep(1000);
-        paused = scenario === "capture-gap";
-        await sleep(650);
-        paused = false;
-        await sleep(1350);
-        const elapsedMs = Math.round((failedAt || performance.now()) - ready);
-        stopped = true;
-        tracker.stop();
-        await sleep(100);
-        const released = tracks.at(-1)?.readyState === "ended";
-        if (
-          !released ||
-          terminated - before !== 1 ||
-          stale ||
-          errors.join() !==
-            (scenario === "blocked" ? "Hand tracking timed out." : "")
-        )
-          throw new Error(`Recovery failure: ${scenario} ${errors.join()}`);
-        if (delay === 10 && !results) throw new Error("No synthetic result");
-        runs.push({
-          scenario,
-          delay,
-          elapsedMs,
-          results,
-          losses,
-          errors,
-          released,
-          terminated: terminated - before,
-          stale,
-        });
-      } finally {
-        tracker.dispose();
-      }
+      await tracker.start();
+      for (let i = 0; i < 100 && !ready && !errors.length; i++) await sleep(50);
+      if (!ready) throw new Error("Synthetic worker did not start");
+      await sleep(1000);
+      paused = scenario === "capture-gap";
+      await sleep(650);
+      const beforeResume = results;
+      paused = false;
+      await sleep(1350);
+      const elapsedMs = Math.round((failedAt || performance.now()) - ready);
+      stopped = true;
+      if (scenario !== "blocked") tracker.stop();
+      await sleep(100);
+      const released = tracks.at(-1)?.readyState === "ended";
+      if (
+        !released ||
+        terminated - before !== 1 ||
+        stale ||
+        errors.join() !==
+          (scenario === "blocked" ? "Hand tracking timed out." : "")
+      )
+        throw new Error(`Recovery failure: ${scenario} ${errors.join()}`);
+      if (scenario !== "blocked" && !results)
+        throw new Error("No synthetic result");
+      if (
+        scenario === "capture-gap" &&
+        (!losses.length || results <= beforeResume)
+      )
+        throw new Error("Capture did not recover after the gap");
+      runs.push({
+        scenario,
+        delay,
+        elapsedMs,
+        results,
+        beforeResume,
+        losses,
+        errors,
+        released,
+        terminated: terminated - before,
+        stale,
+      });
     }
     return runs;
   } finally {
+    tracker.dispose();
     clearInterval(timer);
     for (const track of tracks) track.stop();
     video.remove();

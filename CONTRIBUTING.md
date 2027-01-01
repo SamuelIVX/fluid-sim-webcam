@@ -102,9 +102,9 @@ Run `npm run build` twice, first from a clean checkout and then with the cache. 
 
 ## Hardware studies
 
-Run from a clean checkout with dependencies installed, a hardware-backed Chrome session and the verified MediaPipe image described above. Run each command separately from other benchmarks. Keep new output outside the checkout.
+Run from a clean checkout with dependencies installed, a hardware-backed Chrome session and the verified MediaPipe image described above. Run the following commands in Bash, separately from other benchmarks. Keep new output outside the checkout.
 
-```sh
+```bash
 d=$(mktemp -d)
 EVIDENCE_DIR="$d" node scripts/evidence.mjs hardware
 HAND_FIXTURE=/path/to/right_hands.jpg EVIDENCE_DIR="$d" node scripts/evidence.mjs tracking
