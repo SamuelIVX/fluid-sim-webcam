@@ -61,8 +61,17 @@ export function watchOwnership() {
   ]) {
     const gl = WebGL2RenderingContext.prototype;
     const tracked = counter(type);
-    observe(gl, type === "Sync" ? "fenceSync" : `create${type}`, (_, __, out) =>
-      tracked.create(out as object),
+    // All simulation and playback contexts use HTML canvases. MediaPipe owns
+    // its separate OffscreenCanvas and manages its textures inside WASM.
+    observe(
+      gl,
+      type === "Sync" ? "fenceSync" : `create${type}`,
+      (self, _, out) => {
+        if (
+          (self as WebGL2RenderingContext).canvas instanceof HTMLCanvasElement
+        )
+          tracked.create(out as object);
+      },
     );
     observe(gl, `delete${type}`, (_, args) =>
       tracked.release(args[0] as object),
