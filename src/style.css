@@ -306,16 +306,33 @@ button {
   }
 }
 
+#support,
 #session {
   border-top: 1px solid var(--line);
   margin-top: 1rem;
 }
+#support summary,
 #session summary {
   cursor: pointer;
   padding: 0.85rem 0;
   color: var(--accent);
   font-weight: 650;
 }
+#support dl {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 0.6rem;
+  font-size: 0.9rem;
+}
+#support dt {
+  color: var(--muted);
+}
+#support dd {
+  white-space: pre-line;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#support p,
 #session p,
 #metadata {
   font-size: 0.86rem;

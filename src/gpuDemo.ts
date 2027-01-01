@@ -1,12 +1,14 @@
 // The page owns one render loop. Rebuilding the tank never starts another one.
 
+import { DeviceSupport } from "./app/deviceSupport";
 import { FluidApp } from "./app/FluidApp";
 import { ModeHost } from "./app/ModeHost";
 import { motionPreference } from "./app/motionPreference";
+import { candidates, GraphicsUnavailable } from "./capabilities";
 import { parity } from "./common/params";
 import { sessionPanel } from "./record/panel";
+import { FluidSimulation } from "./sim/FluidSimulation";
 import { presets } from "./sim/modes/chemistry";
-import { probeSwarm } from "./sim/modes/PhysarumSimulation";
 import { createRegistry } from "./sim/registry";
 import { trackingPanel } from "./trackingPanel";
 
@@ -60,6 +62,9 @@ const status = element("status"),
   tick = element("tick"),
   hand = element("use-hand"),
   mode = element("mode");
+const support = new DeviceSupport(simulation, element("swarm-support"));
+let retryMode: string | undefined;
+let context: WebGL2RenderingContext | null = null;
 let paused = false;
 let ready = false,
   automatic = false,
@@ -202,6 +207,7 @@ for (const type of [
 let busy = false;
 const sessions = sessionPanel(registry, {
   canvas,
+  failures: support.failures,
   grid: () => n,
   physarum: () => app.host.id === "physarum",
   fresh() {
@@ -217,7 +223,10 @@ const sessions = sessionPanel(registry, {
 function sync() {
   app?.suspend(!ready || paused || busy || document.hidden, performance.now());
   preset.disabled = pause.disabled = !ready;
-  simulation.disabled = busy || !app;
+  simulation.disabled =
+    busy || !app || support.failures.size === simulation.length;
+  scheme.disabled = color.disabled = !ready;
+  if (ready) retry.disabled = busy || sessions.recording;
   for (const field of document.querySelectorAll<HTMLInputElement>(
     "#parameters input",
   ))
@@ -230,13 +239,18 @@ function show() {
   app.host.render();
   tick.textContent = `Tick ${app.host.tick}`;
 }
-function state(event: "lost" | "failed" | "ready", error?: unknown) {
+function state(
+  event: "lost" | "failed" | "ready",
+  error?: unknown,
+  notice = "",
+) {
   ready = event === "ready";
   sessions.graphics(ready);
-  retry.hidden = ready;
+  retry.hidden = ready && !retryMode;
+  retry.textContent = ready && retryMode ? "Retry mode" : "Retry";
   retry.disabled = event === "lost";
   status.textContent = ready
-    ? "WebGL2 · Float render targets verified."
+    ? `${notice}WebGL2 · ${simulation.selectedOptions[0]?.text}.${support.warningText}`
     : event === "lost"
       ? "Graphics context lost. Waiting for recovery."
       : "WebGL2 unavailable. Try again or open the CPU demo.";
@@ -244,12 +258,13 @@ function state(event: "lost" | "failed" | "ready", error?: unknown) {
   if (event === "failed") {
     app?.stop(performance.now());
     if (error instanceof RangeError) status.textContent = error.message;
+    if (error instanceof GraphicsUnavailable)
+      status.textContent = `WebGL2 unavailable. ${error.message} Retry or open the CPU demo.`;
   }
   if (ready) {
     settingsMode = app.host.id;
     sliders();
     ink();
-    show();
   }
   sync();
 }
@@ -261,12 +276,12 @@ function frame(ms: number) {
       app.frame(ms);
       if (before !== app.host.tick) tick.textContent = `Tick ${app.host.tick}`;
     } catch (error) {
-      state("failed", error);
+      runtimeFailure(error);
     }
   }
   requestAnimationFrame(frame);
 }
-retry.onclick = () => initialize(false);
+retry.onclick = () => initialize(false, retryMode ?? simulation.value);
 pause.onclick = () => {
   paused = !paused;
   sync();
@@ -278,95 +293,122 @@ single.onclick = () => {
     app.host.step(parity.dt, [], app.settings);
     show();
   } catch (error) {
-    state("failed", error);
+    runtimeFailure(error);
   }
 };
 document.addEventListener("visibilitychange", sync);
 
-function checkSupport(gl: WebGL2RenderingContext) {
-  const option = simulation.querySelector<HTMLOptionElement>(
-    'option[value="physarum"]',
-  );
-  if (!option) return;
-  const reason = element("swarm-support");
+function lost() {
+  support.lost();
+  state("lost");
+  app?.stop(performance.now());
+}
+function runtimeFailure(error: unknown) {
+  if (context?.isContextLost()) return lost();
+  if (!(error instanceof GraphicsUnavailable)) return state("failed", error);
+  const requested = simulation.value;
+  support.reject(requested, error.message);
+  selectMode(requested, false);
+}
+
+function selectMode(
+  requested: string,
+  initial: boolean,
+  previous?: FluidApp["settings"],
+) {
+  retryMode = undefined;
   try {
-    probeSwarm(gl);
-    option.disabled = false;
-    reason.hidden = true;
+    for (const id of candidates(requested, registry.ids, support.failures)) {
+      if (context?.isContextLost()) return lost();
+      if (id !== requested) {
+        // Finish the current clip before a replacement can record a mode event.
+        sessions.graphics(false);
+        app.suspend(true, performance.now());
+      }
+      try {
+        app.select(id, 0, id === requested ? previous : undefined);
+        if (initial && id === requested) app.host.intro();
+        // Some modes allocate geometry only on their first draw.
+        show();
+        if (context && context.getError() !== context.NO_ERROR)
+          throw new GraphicsUnavailable("First draw failed");
+        if (context?.isContextLost()) return lost();
+      } catch (error) {
+        if (context?.isContextLost()) return lost();
+        if (!(error instanceof GraphicsUnavailable)) throw error;
+        support.reject(id, error.message);
+        continue;
+      }
+      simulation.value = id;
+      const active = app.host.mode;
+      support.accept(
+        id,
+        active instanceof FluidSimulation
+          ? active.pressurePrecision
+          : undefined,
+      );
+      if (usingHand) app.source(performance.now(), "camera");
+      let notice = initial ? "" : "Tank reset. ";
+      if (id !== requested) {
+        retryMode = requested;
+        notice = `${support.failures.get(requested)} Switched modes and reset the tank. `;
+      }
+      state("ready", undefined, notice);
+      return;
+    }
+    throw new GraphicsUnavailable("No compatible simulation could start.");
   } catch (error) {
-    option.disabled = true;
-    reason.hidden = false;
-    reason.textContent = `Physarum unavailable. ${error instanceof Error ? error.message : String(error)}`;
-    if (simulation.value === "physarum") simulation.value = "fluid";
+    if (context?.isContextLost()) return lost();
+    state("failed", error);
   }
 }
-function initialize(initial: boolean) {
+function initialize(initial: boolean, requested = simulation.value) {
   if (!canvas) return;
   try {
-    const gl = canvas.getContext("webgl2", {
+    context = canvas.getContext("webgl2", {
       alpha: false,
       antialias: false,
       depth: false,
     });
-    if (!gl) throw new Error("WebGL2 unavailable");
-    if (gl.isContextLost()) return;
-    const info = gl.getExtension("WEBGL_debug_renderer_info");
-    if (
+    if (context?.isContextLost()) return lost();
+    support.inspect(context);
+    if (context?.isContextLost()) return lost();
+    if (!context)
+      throw new GraphicsUnavailable("This browser could not create a context.");
+    const info = context.getExtension("WEBGL_debug_renderer_info");
+    n =
       info &&
       /swiftshader|llvmpipe/i.test(
-        gl.getParameter(info.UNMASKED_RENDERER_WEBGL),
+        context.getParameter(info.UNMASKED_RENDERER_WEBGL),
       )
-    )
-      n = 128;
+        ? 128
+        : 256;
     element("resolution").textContent = `${n} × ${n}`;
-    checkSupport(gl);
-    const previous =
-      settingsMode === simulation.value ? app.settings : undefined;
-    app?.stop(performance.now());
+    const previous = settingsMode === requested ? app?.settings : undefined;
     settingsMode = undefined;
+    app?.stop(performance.now());
     app = new FluidApp(
-      new ModeHost(registry, gl, { simN: n, canvasW: 768, canvasH: 768 }),
+      new ModeHost(registry, context, { simN: n, canvasW: 768, canvasH: 768 }),
       {
         rejected: (reason) => {
           element("warning").textContent = reason;
         },
       },
     );
-    app.select(simulation.value, 0, previous);
-    if (initial) app.host.intro();
-    if (usingHand) app.source(performance.now(), "camera");
-    state("ready");
+    selectMode(requested, initial, previous);
   } catch (error) {
     state("failed", error);
   }
 }
 simulation.onchange = () => {
-  if (retry.disabled) return; // Apply a pending selection when WebGL returns.
-  try {
-    app.select(simulation.value, 0);
-    state("ready");
-  } catch (error) {
-    state("failed", error);
-  }
+  if (context?.isContextLost() || !app || busy) return;
+  selectMode(simulation.value, false);
 };
 canvas.addEventListener("webglcontextlost", (event) => {
   event.preventDefault();
-  app?.stop(performance.now());
-  state("lost");
+  lost();
 });
-canvas.addEventListener("webglcontextrestored", () => {
-  try {
-    const gl = canvas.getContext("webgl2");
-    if (!gl) throw new Error("WebGL2 unavailable");
-    checkSupport(gl);
-    if (settingsMode === simulation.value && app.host.id === simulation.value)
-      app.host.restore();
-    else app.select(simulation.value, 0);
-    state("ready");
-  } catch (error) {
-    state("failed", error);
-  }
-});
+canvas.addEventListener("webglcontextrestored", () => initialize(false));
 clear.onclick = () => initialize(false);
 motionPreference((reduce) => {
   if (!reduce) return;

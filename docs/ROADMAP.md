@@ -1,6 +1,6 @@
 # Fluid Sim Webcam after v1
 
-**17 implemented · 18 next.** The [production VP9 comparison](evidence/vp9/README.md) measured a median 30.8% time reduction with an extra 6.4–12.8 MiB sampled peak browser RSS on the reference M4. The next step is GPU capability reporting and recovery.
+**18 implemented · 19 next.** The [production VP9 comparison](evidence/vp9/README.md) measured a median 30.8% time reduction with an extra 6.4–12.8 MiB sampled peak browser RSS on the reference M4. The studio now reports device support and recovers compatible live modes. Real-time performance diagnostics come next.
 
 The first milestone combines export performance, graphics recovery, diagnostics, creative controls and numerical work. Specs **17–22** define this milestone. Each ships in its own PR. Numbers after 22 describe possible sequencing and may change at review.
 

@@ -1,4 +1,5 @@
 // Transform feedback and additive rasterization share the same moved point.
+import { GraphicsUnavailable } from "../../capabilities";
 import { type Fbo, type GL, Resources, read } from "../../gpu/gl";
 import { link, program } from "../../gpu/programs";
 import agents from "../../gpu/shaders/physarumAgents.vert?raw";
@@ -20,7 +21,7 @@ export function probeSwarm(gl: GL) {
   const pool = new Resources(gl);
   try {
     if (!gl.getExtension("EXT_float_blend"))
-      throw new Error("EXT_float_blend unavailable");
+      throw new GraphicsUnavailable("EXT_float_blend unavailable");
     const target = pool.target(1, gl.R32F);
     const probe = link(
       pool,
@@ -33,7 +34,7 @@ void main(){ gl_Position=vec4(0.,0.,0.,1.); gl_PointSize=1.; }`,
     additive(gl, target);
     gl.drawArrays(gl.POINTS, 0, 2);
     if (read(gl, target)[0] !== 2)
-      throw new Error("R32F additive blending failed");
+      throw new GraphicsUnavailable("R32F additive blending failed");
   } finally {
     gl.disable(gl.BLEND);
     pool.dispose();
@@ -64,7 +65,7 @@ function allocate(gl: GL, grid: GridConfig, seed: number) {
   }
   try {
     if (!first || !second || !vao || !feedback)
-      throw new Error("Swarm allocation failed");
+      throw new GraphicsUnavailable("Swarm allocation failed");
     const field = pool.pair(n, gl.R32F);
     const counts = pool.target(n, gl.R32F);
     const move = link(pool, "Agents", agents, deposit, "moved");
@@ -85,7 +86,7 @@ function allocate(gl: GL, grid: GridConfig, seed: number) {
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
     if (gl.getError() !== gl.NO_ERROR)
-      throw new Error("Swarm allocation failed");
+      throw new GraphicsUnavailable("Swarm allocation failed");
     gl.canvas.width = canvasW;
     gl.canvas.height = canvasH;
     return {
@@ -171,7 +172,7 @@ export class PhysarumSimulation implements Simulation {
       gl.bindBuffer(gl.COPY_READ_BUFFER, null);
       gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
       if (gl.getError() !== gl.NO_ERROR)
-        throw new Error("Cannot increase agent count");
+        throw new GraphicsUnavailable("Cannot increase agent count");
       [s.source, s.destination] = [s.destination, s.source];
       s.capacity = count;
     }
@@ -211,7 +212,7 @@ export class PhysarumSimulation implements Simulation {
     gl.bindVertexArray(null);
     s.spread(field.write, field.read, counts, { deposit, diffuse, decay });
     if (gl.getError() !== gl.NO_ERROR || gl.isContextLost())
-      throw new Error("Physarum graphics unavailable");
+      throw new GraphicsUnavailable("Physarum graphics unavailable");
     field.swap();
     [s.source, s.destination] = [s.destination, s.source];
     s.count = count;

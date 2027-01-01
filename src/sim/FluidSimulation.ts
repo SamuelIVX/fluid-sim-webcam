@@ -56,6 +56,12 @@ export class FluidSimulation implements Simulation {
     this.n = grid.simN;
     this.strokes = new SplatController(this.n);
   }
+  get pressurePrecision() {
+    if (!(this.solver instanceof GpuFluidSolver)) return undefined;
+    return this.solver.buffers.pressure.read.format === this.solver.gl.R32F
+      ? "R32F"
+      : "R16F";
+  }
   private get fluid() {
     if (!this.solver) throw new Error("Fluid simulation stopped");
     return this.solver;

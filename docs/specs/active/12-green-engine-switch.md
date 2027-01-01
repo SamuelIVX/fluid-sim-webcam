@@ -43,7 +43,7 @@ Use shared CSS variables, a wrapping header and the two existing static routes. 
 
 ## Current state
 
-The shared header replaces the old asymmetric demo links. The camera preview and field selector remain on CPU. In the WebGL2 studio, you can draw with your index finger and replay recorded motion.
+The shared header replaces the old asymmetric demo links. The camera preview and field selector remain on CPU. In the WebGL2 studio, you can draw with your index finger and replay recorded motion. [Graphics recovery](18-gpu-capabilities-degradation.md) can switch live modes within WebGL2. CPU navigation stays manual so you can save motion before leaving the tab.
 
 ## Tests
 

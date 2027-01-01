@@ -2,6 +2,7 @@
 
 import { expect, type Request, test } from "@playwright/test";
 import { measure, withinBudget } from "../assetBudget";
+import { clip } from "../record/fixture";
 
 test("pagesSmoke loads only the static shell under the project path", async ({
   page,
@@ -91,5 +92,65 @@ test("unsupportedRenderer reports a missing float extension", async ({
   await expect(page.locator("output")).toHaveAttribute(
     "data-status",
     "no-float",
+  );
+});
+
+test("device support checks stay local and ignore stale VP9 results", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+      value: async () => {
+        document.body.dataset.prompt = "yes";
+        throw new Error("unexpected camera request");
+      },
+    });
+    Object.defineProperty(VideoEncoder, "isConfigSupported", {
+      value: async (config: VideoEncoderConfig) => {
+        if (config.width === 512)
+          await new Promise<void>((resolve) =>
+            window.addEventListener("resolve-old", () => resolve(), {
+              once: true,
+            }),
+          );
+        return { supported: config.width !== 1024, config };
+      },
+    });
+    Object.defineProperty(window, "showSaveFilePicker", {
+      value: async () => {
+        document.body.dataset.picker = "yes";
+        throw new Error("unexpected save");
+      },
+    });
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./gpu.html");
+  await page.locator("#support > summary").press("Enter");
+  const codec = page.locator("#codec-support");
+  await expect(codec).toHaveAttribute("data-state", "supported");
+  await expect(page.locator("#camera-support")).toContainText("Available");
+  await expect(page.locator("#picker-support")).toContainText("Available");
+  await page.locator("#session > summary").click();
+  await page.locator("#motion-file").setInputFiles({
+    name: "motion.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(clip(2))),
+  });
+  await page.locator("#canvas-size").selectOption("512");
+  await expect(codec).toHaveAttribute("data-state", "unchecked");
+  await page.locator("#canvas-size").selectOption("1024");
+  await expect(codec).toHaveAttribute("data-state", "unsupported");
+  await page.evaluate(() => window.dispatchEvent(new Event("resolve-old")));
+  await expect(codec).toContainText("1024");
+  await page.locator("#webm").click();
+  await expect(page.locator("#session-status")).toContainText(
+    "VP9 unavailable",
+  );
+  await expect(page.locator("body")).not.toHaveAttribute("data-picker", "yes");
+  await expect(page.locator("body")).not.toHaveAttribute("data-prompt", "yes");
+  await page.locator("#canvas-size").selectOption("0");
+  await page.locator("#replay").click();
+  await expect(page.locator("#session-status")).toContainText(
+    "Replay complete",
   );
 });

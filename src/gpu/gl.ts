@@ -1,4 +1,5 @@
 // WebGL resources belong to one context generation. Dispose even after partial setup.
+import { GraphicsUnavailable } from "../capabilities";
 export type GL = WebGL2RenderingContext;
 export interface Fbo {
   texture: WebGLTexture;
@@ -21,11 +22,13 @@ export class Resources {
   private programs: WebGLProgram[] = [];
   constructor(readonly gl: GL) {
     if (!gl.getExtension("EXT_color_buffer_float"))
-      throw new Error("Floating-point render targets unavailable");
+      throw new GraphicsUnavailable(
+        "Floating-point render targets unavailable",
+      );
   }
   program() {
     const program = this.gl.createProgram();
-    if (!program) throw new Error("Program allocation failed");
+    if (!program) throw new GraphicsUnavailable("Program allocation failed");
     this.programs.push(program);
     return program;
   }
@@ -36,7 +39,7 @@ export class Resources {
     if (!texture || !buffer) {
       gl.deleteTexture(texture);
       gl.deleteFramebuffer(buffer);
-      throw new Error("Target allocation failed");
+      throw new GraphicsUnavailable("Target allocation failed");
     }
     try {
       gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -61,7 +64,9 @@ export class Resources {
     } catch (error) {
       gl.deleteTexture(texture);
       gl.deleteFramebuffer(buffer);
-      throw new Error(`Framebuffer ${format} at ${size}²`, { cause: error });
+      throw new GraphicsUnavailable(`Framebuffer ${format} at ${size}²`, {
+        cause: error,
+      });
     }
   }
   pair(n: number, format: number) {
@@ -93,6 +98,6 @@ export function read(gl: GL, f: Fbo) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, f.buffer);
   gl.readPixels(0, 0, f.size, f.size, gl.RGBA, gl.FLOAT, pixels);
   if (gl.getError() !== gl.NO_ERROR || gl.isContextLost())
-    throw new Error("Float readback failed");
+    throw new GraphicsUnavailable("Float readback failed");
   return pixels;
 }

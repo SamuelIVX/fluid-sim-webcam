@@ -12,6 +12,10 @@ Choose **L-system** to grow a branching plant. Raise your index finger to add br
 
 The [CPU demo](https://samuelivx.github.io/fluid-sim-webcam/) lets you inspect the solver fields and preview tracking. Choose **WebGL2** in the header to draw with your index finger. Switching engines starts a fresh simulation, so use **Save JSON** first to keep a recording.
 
+Open **Device support** in the studio to see which modes have run successfully, the pressure precision, export limits and browser support for camera and file access. Checking support never opens the camera. A mode marked **Check on selection** still needs to start on your device.
+
+If a live mode fails a graphics check, the studio stops recording and tries another WebGL2 mode with a fresh tank. Choose **Retry mode** to try the original again. If none can start, keep the tab open and choose **Save JSON** before leaving for the CPU demo. Replay always uses the recorded modes.
+
 ## Record and replay
 
 Open **Record & replay** in Ink studio. **Record** clears the tank and starts a new performance. **Stop recording** keeps the completed ticks in memory. Save the JSON before recording again or closing the page. **Open JSON** accepts motion files and local diagnostics. Replay pauses the live tank and uses a separate simulation.
@@ -142,7 +146,7 @@ Laptop configuration checked locally. Desktop details are provisional. Verify th
 | Build integrity and corner parity | 15 | 16 | Verified assets and unchanged solver tolerances |
 | Hardware investigation | 16 | 17, 19–20, 22 | Immutable reference evidence and open device matrix |
 | VP9 batching | 17 | 20 | Bounded writer behind the existing Frames interface |
-| Graphics capabilities (planned) | 18 | 19–22 | Shared probe outcomes, local fallback and preserved clips |
+| Graphics capabilities | 18 | 19–22 | Shared probe outcomes, local fallback and preserved clips |
 | Live metrics (planned) | 19 | 20 | Bounded local aggregates independent of recorded inputs |
 | Performance comparisons (planned) | 20 | 21–22 | Matched workloads, explicit identities and resource lifetimes |
 | Gradient brush (planned) | 21 | 22 | New dye only and version 5 feature detection |
