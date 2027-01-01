@@ -22,9 +22,9 @@ for (const format of ["png", "webm"] as const) {
       ms: result.ms,
     });
     expect(result.frames).toHaveLength(count);
-    expect(result.duration).toBeCloseTo(count / 60, 2);
+    expect(Math.abs(result.duration - count / 60)).toBeLessThanOrEqual(0.001);
     for (let k = 0; k < count; k++)
-      expect(result.frames[k]).toBeCloseTo(k / 60, 2);
+      expect(Math.abs(result.frames[k] - k / 60)).toBeLessThanOrEqual(0.001);
   });
 }
 test("sameBackendReplay preserves every field hash across a pause and delayed replay", async ({
@@ -38,3 +38,29 @@ test("sameBackendReplay preserves every field hash across a pause and delayed re
   expect(new Set(live).size).toBeGreaterThan(2);
   expect(replays).toEqual([live, live]);
 });
+
+for (const source of ["2d", "webgl2"] as const)
+  test(`decodedTickContent ${source} across complete and partial VP9 batches`, async ({
+    page,
+  }) => {
+    await page.goto("./");
+    const expected = [
+      "100000",
+      "010000",
+      "001000",
+      "000100",
+      "000010",
+      "000001",
+    ];
+    for (let count = 1; count <= 6; count++) {
+      const frames = await page.evaluate(
+        async ({ count, source }) =>
+          (await import("./exportFixture.ts" as string)).decodedTickContent(
+            count,
+            source,
+          ),
+        { count, source },
+      );
+      expect(frames).toEqual(expected.slice(0, count));
+    }
+  });

@@ -603,3 +603,99 @@ for (const format of ["png", "webm"]) {
     }
   });
 }
+
+for (const rejectClose of [false, true]) {
+  test(`contextLossDuringClose reports ${rejectClose ? "save error" : "success"}`, async ({
+    page,
+  }) => {
+    await page.evaluate((fail) => {
+      const state = document.body.dataset;
+      Object.defineProperty(window, "showSaveFilePicker", {
+        value: async () => ({
+          createWritable: async () => ({
+            async write() {},
+            async close() {
+              state.closes = String(Number(state.closes ?? 0) + 1);
+              await new Promise<void>((resolve) =>
+                window.addEventListener("settle-close", () => resolve(), {
+                  once: true,
+                }),
+              );
+              if (fail) throw new DOMException("Disk full", "AbortError");
+            },
+            async abort() {
+              state.aborted = "true";
+            },
+          }),
+        }),
+      });
+    }, rejectClose);
+    await load(page, clip(4));
+    await page.locator("#webm").click();
+    const body = page.locator("body");
+    await expect(body).toHaveAttribute("data-closes", "1");
+    await page.locator("#screen canvas").dispatchEvent("webglcontextlost");
+    await expect(page.locator("#cancel")).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#playback")).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event("settle-close")));
+    await expect(page.locator("#session-status")).toContainText(
+      rejectClose ? "Disk full" : "Export complete.",
+    );
+    await expect(body).not.toHaveAttribute("data-aborted", "true");
+    await expect(body).toHaveAttribute("data-closes", "1");
+    await expect(page.locator("#cancel")).toBeEnabled();
+  });
+}
+
+// A real transactional stream must preserve its previous contents before commit.
+test("context loss during a WebM write preserves the existing file", async ({
+  page,
+}) => {
+  await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const handle = await root.getFileHandle("existing.webm", { create: true });
+    const first = await handle.createWritable();
+    await first.write("previous export");
+    await first.close();
+    Object.defineProperty(window, "showSaveFilePicker", {
+      value: async () => ({
+        createWritable: async () => {
+          const stream = await handle.createWritable();
+          return {
+            async write(chunk: FileSystemWriteChunkType) {
+              await stream.write(chunk);
+              document
+                .querySelector("#screen canvas")
+                ?.dispatchEvent(new Event("webglcontextlost"));
+            },
+            async close() {
+              document.body.dataset.committed = "yes";
+              await stream.close();
+            },
+            async abort() {
+              await stream.abort();
+              document.body.dataset.previous = await (
+                await handle.getFile()
+              ).text();
+              await root.removeEntry("existing.webm");
+            },
+          };
+        },
+      }),
+    });
+  });
+  await load(page, clip(5));
+  await page.locator("#webm").click();
+  await expect(page.locator("#session-status")).toContainText(
+    "Export graphics lost",
+  );
+  await expect(page.locator("body")).toHaveAttribute(
+    "data-previous",
+    "previous export",
+  );
+  await expect(page.locator("body")).not.toHaveAttribute(
+    "data-committed",
+    "yes",
+  );
+});

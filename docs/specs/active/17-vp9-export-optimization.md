@@ -7,7 +7,7 @@ Reduce time spent waiting for the VP9 encoder while keeping exports complete and
 ## Scope
 
 - Package / Module: `fluid-sim-webcam` / offline video.
-- Modifies: `src/record/media.ts`, `src/record/OfflineRenderer.ts`, `src/record/panel.ts`, `test/gpu/exportStudy.ts`, `test/gpu/export.spec.ts` and `scripts/evidence.mjs`. Add `test/record/video.test.ts` and publish results in `docs/evidence/vp9/README.md`. Update [06](06-motion-recording-offline-rerender.md).
+- Modifies: `src/record/media.ts`, `src/record/panel.ts`, `test/gpu/exportStudy.ts`, `test/gpu/export.spec.ts`, `test/gpu/exportFixture.ts` and `test/browser/recording.spec.ts`. Add `test/record/video.test.ts`, `test/gpu/vp9Baseline.ts` and `test/evidence/vp9.test.ts` and publish results in `docs/evidence/vp9/README.md`. Update [06](06-motion-recording-offline-rerender.md).
 - Off-limits: simulation steps (02, 07), recording schema and limits (13), archived measurements (16).
 
 ## Non-Goals
@@ -61,7 +61,8 @@ Run three matched pairs in fresh Chrome processes, reversing order for pair two.
 
 - [verified] At `b195e46` the writer stores a single packet promise and flushes after every encode.
 - [verified] The experimental three-frame path took 31.7–33.6% less time with roughly 9–14 MiB additional sampled RSS. Quality mode alone was inconclusive.
-- [unverified] Production gains and behavior on other encoders require measurement.
+- [verified] The [production comparison](../../evidence/vp9/README.md) measured a 30.8% median reduction at `413eefc`. All six files decoded and all twelve abort trials released resources. The panel supplies the renderer with a relayed signal, so its existing interruptible finish requires no changes. The evidence command selects the writer through the test harness.
+- [unverified] Gains outside M4 Chrome require measurements on other devices.
 
 ## Tests
 

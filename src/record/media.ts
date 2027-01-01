@@ -1,4 +1,4 @@
-// Stream each encoded frame to a transactional file. Only close it on complete success.
+// Drain at most three VP9 frames at once into a transactional file. Only close it on complete success.
 import type { GridConfig } from "../gpu/steps";
 import { byteLimit, type Frames } from "./OfflineRenderer";
 export type Sink = Pick<
@@ -39,21 +39,52 @@ export async function video(
     ),
   });
   output.addVideoTrack(source, { frameRate: 60 });
-  await output.start();
-  let failure: unknown;
-  let packet: Promise<void> | undefined;
+  const expected: { timestamp: number; duration: number }[] = [];
+  const packets: {
+    chunk: EncodedVideoChunk;
+    metadata?: EncodedVideoChunkMetadata;
+  }[] = [];
+  let failure: Error | undefined;
   const encoder = new VideoEncoder({
     error(error) {
-      failure = error;
+      failure ??= error;
     },
     output(chunk, metadata) {
-      packet = source
-        .add(EncodedPacket.fromEncodedChunk(chunk), metadata)
-        .catch((error) => {
-          failure = error;
-        });
+      const frame = expected[packets.length];
+      if (
+        !frame ||
+        chunk.timestamp !== frame.timestamp ||
+        (chunk.duration != null && chunk.duration !== frame.duration)
+      ) {
+        failure ??= new Error(
+          "Unexpected VP9 frame timing. Choose PNG frames.",
+        );
+        return;
+      }
+      packets.push({ chunk, metadata });
     },
   });
+  function check() {
+    if (failure) throw failure;
+    signal.throwIfAborted();
+  }
+  async function drain() {
+    check();
+    if (!expected.length) return;
+    try {
+      await encoder.flush();
+    } catch (error) {
+      throw failure ?? error;
+    }
+    check();
+    if (packets.length !== expected.length)
+      throw new Error("VP9 dropped a frame. Choose PNG frames.");
+    for (const { chunk, metadata } of packets) {
+      await source.add(EncodedPacket.fromEncodedChunk(chunk), metadata);
+      check();
+    }
+    packets.length = expected.length = 0;
+  }
   const cancel = () => {
     if (encoder.state !== "closed") encoder.close();
   };
@@ -62,42 +93,43 @@ export async function video(
     signal.removeEventListener("abort", cancel);
     cancel();
   };
-  try {
-    encoder.configure(config);
-  } catch (error) {
+  async function abort() {
     release();
-    await output.cancel();
-    throw error;
+    if (output.state !== "started") return;
+    // A failed mux cleanup must not hide the original encoder or write error.
+    const closing = output.cancel().catch(() => {});
+    if (!signal.aborted) await closing;
+  }
+  try {
+    check();
+    encoder.configure(config);
+    await output.start();
+    check();
+  } catch (error) {
+    await abort();
+    throw failure ?? error;
   }
   return {
     async write(tick, timestamp, duration) {
+      check();
       const frame = new VideoFrame(canvas, { timestamp, duration });
+      expected.push({ timestamp, duration });
       try {
         encoder.encode(frame, { keyFrame: tick % 60 === 0 });
       } finally {
         frame.close();
       }
-      // One outstanding frame. Flush before reusing the WebGL back buffer.
-      await encoder.flush();
-      await packet;
-      if (failure) throw failure;
-      if (!packet) throw new Error("VP9 dropped a frame. Choose PNG frames.");
-      packet = undefined;
+      // The renderer awaits each write. Hold the third until all packets are muxed.
+      if (expected.length === 3) await drain();
     },
     async finish() {
+      await drain();
       release();
       await output.finalize();
       signal.throwIfAborted();
       await file.close();
     },
-    async abort() {
-      release();
-      if (output.state === "started") {
-        const closing = output.cancel();
-        if (signal.aborted) void closing.catch(() => {});
-        else await closing;
-      }
-    },
+    abort,
   };
 }
 export async function png(

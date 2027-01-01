@@ -1,8 +1,8 @@
 # Fluid Sim Webcam after v1
 
-**Next up — production VP9 batching.** In three matched M4 trials, flushing every three frames cut elapsed time by 31.7–33.6% at roughly 9–14 MiB additional sampled browser RSS. The production writer still flushes each frame. [Inspect the paired results](evidence/hardware/results.md).
+**17 implemented · 18 next.** The [production VP9 comparison](evidence/vp9/README.md) measured a median 30.8% time reduction with an extra 6.4–12.8 MiB sampled peak browser RSS on the reference M4. The next step is GPU capability reporting and recovery.
 
-The first milestone combines export performance, graphics recovery, diagnostics, creative controls and numerical work. Only **17–22** are ready for implementation planning. Each ships in its own PR. Numbers after 22 describe possible sequencing and may change at review.
+The first milestone combines export performance, graphics recovery, diagnostics, creative controls and numerical work. Specs **17–22** define this milestone. Each ships in its own PR. Numbers after 22 describe possible sequencing and may change at review.
 
 [Audit disposition](#audit-disposition) · [First milestone](#first-milestone) · [Later milestones](#later-milestones) · [Conditional work](#conditional-work) · [Hardware validation](#hardware-validation) · [Delivery](#delivery)
 
@@ -20,7 +20,7 @@ The independent audit's numbered findings describe the pre-remediation applicati
 | L1 · Recording imports | Spec 13 bounded import and capture. |
 | L2 · Asset integrity and L3 · license | Spec 15 added independent integrity checks and MIT licensing. |
 | L4 · Motion preferences and L7 · browser policy | Spec 14 covered live preference changes and browser hardening. |
-| L5 · Video throughput | Spec 16 found a batching gain. Latency-mode changes alone were inconclusive. Production work remains in 17. |
+| L5 · Video throughput | Spec 16 found a batching gain. Latency-mode changes alone were inconclusive. Spec 17 adopted bounded batches of three. |
 | L6 · Script typing | Spec 15 extended type checking to build tooling. |
 
 **Reading the source column.** A1–A5 follow the audit's five future directions. B1–B4 come from the Spec 16 investigation. C identifies additional product and engineering recommendations. D tracks earlier deferrals in the [project design](../README.md#why-this-stack) and original specs. Multiple sources on one row describe one initiative. P0 is immediate, P1 is high value, P2 is expansion and P3 is exploratory. Dependency order takes precedence over rank.

@@ -167,14 +167,23 @@ export function sessionPanel(
       );
   };
   const cancel = () => job?.abort();
-  dialog.oncancel = cancel;
-  get("cancel").onclick = cancel;
+  const cancelButton = get<HTMLButtonElement>("cancel");
+  dialog.oncancel = (event) => {
+    event.preventDefault();
+    if (!cancelButton.disabled) cancel();
+  };
+  cancelButton.onclick = cancel;
   async function run(output: OfflineOpts["output"]) {
     if (!saved || job) return;
     const clip = saved;
     const controller = new AbortController();
     job = controller;
-    const signal = controller.signal;
+    // A graphics loss can still abort the job after file close becomes irreversible.
+    const render = new AbortController();
+    const relay = () => render.abort(controller.signal.reason);
+    controller.signal.addEventListener("abort", relay);
+    const signal = render.signal;
+    let committing = false;
     let stream: FileSystemWritableFileStream | undefined;
     const abort = () => {
       void stream?.abort().catch(() => {});
@@ -251,16 +260,30 @@ export function sessionPanel(
           });
           if (!handle) throw new Error("No file selected");
           signal.throwIfAborted();
-          stream = await handle.createWritable();
+          const file = await handle.createWritable();
+          stream = file;
           if (signal.aborted) {
             abort();
             signal.throwIfAborted();
           }
-          const sink =
-            output === "webm"
-              ? await video(canvas, grid, stream, signal)
-              : await png(canvas, stream, signal);
-          return sink;
+          if (output !== "webm") return png(canvas, file, signal);
+          return video(
+            canvas,
+            grid,
+            {
+              write: (chunk) => file.write(chunk),
+              abort: () => file.abort(),
+              close() {
+                signal.throwIfAborted();
+                controller.signal.removeEventListener("abort", relay);
+                committing = true;
+                cancelButton.disabled = true;
+                progress.textContent = "Saving…";
+                return file.close();
+              },
+            },
+            signal,
+          );
         },
         signal,
         (done) => {
@@ -269,12 +292,16 @@ export function sessionPanel(
       );
       status.textContent = preview ? "Replay complete." : "Export complete.";
     } catch (error) {
-      if (!signal.aborted) abort();
+      if (!committing && !signal.aborted) abort();
       status.textContent =
-        error instanceof DOMException && error.name === "AbortError"
+        !committing &&
+        error instanceof DOMException &&
+        error.name === "AbortError"
           ? "Cancelled."
           : String(error);
     } finally {
+      controller.signal.removeEventListener("abort", relay);
+      cancelButton.disabled = false;
       signal.removeEventListener("abort", abort);
       dialog.close();
       get("screen").replaceChildren();

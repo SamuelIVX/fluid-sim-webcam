@@ -1,113 +1,17 @@
-// Opt-in experiments only. The baseline runs the shipped writer unchanged.
-import {
-  BlobSource,
-  EncodedPacket,
-  EncodedVideoPacketSource,
-  Input,
-  Output,
-  StreamTarget,
-  VideoSampleSink,
-  WEBM,
-  WebMOutputFormat,
-} from "mediabunny";
+// Opt-in experiments only. Compare production to the frozen one-frame writer.
+import { BlobSource, Input, VideoSampleSink, WEBM } from "mediabunny";
 import { verifyClip } from "../../src/evidence/perfHarness";
 import { playbackFactory } from "../../src/record/fluid";
 import { type Sink, video } from "../../src/record/media";
-import { type Frames, OfflineRenderer } from "../../src/record/OfflineRenderer";
+import { OfflineRenderer } from "../../src/record/OfflineRenderer";
 import { deserialize } from "../../src/record/serialize";
 import { createRegistry } from "../../src/sim/registry";
 import { watchResources } from "./operators";
+import { baseline } from "./vp9Baseline";
 
 export type Variant = "baseline" | "quality" | "batch";
 const size = 2048;
 const selected = [39, 99, 159];
-
-async function batched(
-  canvas: HTMLCanvasElement,
-  file: Sink,
-  signal: AbortSignal,
-): Promise<Frames> {
-  const width = 3; // Spec 06 caps submitted but unconsumed frames.
-  const config: VideoEncoderConfig = {
-    width: size,
-    height: size,
-    codec: "vp09.00.51.08",
-    framerate: 60,
-    bitrate: 12000000,
-    latencyMode: "realtime",
-  };
-  if (!(await VideoEncoder.isConfigSupported(config)).supported)
-    throw new Error("Unsupported VP9 batch");
-  const source = new EncodedVideoPacketSource("vp9");
-  const output = new Output({
-    format: new WebMOutputFormat(),
-    target: new StreamTarget(
-      new WritableStream({ write: (chunk) => file.write(chunk) }),
-    ),
-  });
-  output.addVideoTrack(source, { frameRate: 60 });
-  await output.start();
-  let error: unknown;
-  const packets: {
-    chunk: EncodedVideoChunk;
-    meta?: EncodedVideoChunkMetadata;
-  }[] = [];
-  const encoder = new VideoEncoder({
-    error(reason) {
-      error = reason;
-    },
-    output(chunk, meta) {
-      packets.push({ chunk, meta });
-    },
-  });
-  const close = () => {
-    if (encoder.state !== "closed") encoder.close();
-    signal.removeEventListener("abort", close);
-  };
-  signal.addEventListener("abort", close);
-  try {
-    encoder.configure(config);
-  } catch (reason) {
-    close();
-    await output.cancel();
-    throw reason;
-  }
-  let pending = 0;
-  async function drain() {
-    if (!pending) return;
-    await encoder.flush();
-    if (error) throw error;
-    if (packets.length !== pending) throw new Error("Incomplete VP9 batch");
-    for (const { chunk, meta } of packets) {
-      signal.throwIfAborted();
-      await source.add(EncodedPacket.fromEncodedChunk(chunk), meta);
-    }
-    packets.length = 0;
-    pending = 0;
-  }
-  return {
-    async write(tick, timestamp, duration) {
-      const frame = new VideoFrame(canvas, { timestamp, duration });
-      try {
-        encoder.encode(frame, { keyFrame: tick % 60 === 0 });
-      } finally {
-        frame.close();
-      }
-      if (++pending === width) await drain();
-    },
-    async finish() {
-      await drain();
-      close();
-      await output.finalize();
-      signal.throwIfAborted();
-      await file.close();
-    },
-    async abort() {
-      close();
-      if (output.state === "started") await output.cancel();
-    },
-  };
-}
 
 function surface(n: number) {
   const canvas = document.createElement("canvas");
@@ -150,7 +54,7 @@ export async function exportStudy(
   const ctx = surface(size);
   const encode = VideoEncoder.prototype.encode;
   const configure = VideoEncoder.prototype.configure;
-  // Change only the encoder hint on the shipped one-frame path.
+  // Change only the encoder hint on the original one-frame path.
   if (variant === "quality") {
     VideoEncoder.prototype.configure = function (config) {
       configure.call(this, { ...config, latencyMode: "quality" });
@@ -191,10 +95,12 @@ export async function exportStudy(
         r,
         options,
         async (grid) => {
-          const writer =
-            variant !== "batch"
-              ? await video(canvas, grid, sink, abort.signal)
-              : await batched(canvas, sink, abort.signal);
+          const writer = await (variant === "batch" ? video : baseline)(
+            canvas,
+            grid,
+            sink,
+            abort.signal,
+          );
           return {
             ...writer,
             async write(tick, time, duration) {
