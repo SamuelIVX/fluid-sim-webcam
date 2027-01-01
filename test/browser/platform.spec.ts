@@ -51,6 +51,7 @@ if (process.env.PLATFORM_STUDY === "firefox") {
       ...features,
       graphics: await page.locator("#status").innerText(),
       modes: [] as string[],
+      physarumUnavailable: null as string | null,
     };
     if (await page.locator("#pause").isDisabled()) {
       await expect(page.locator("#retry")).toBeVisible();
@@ -60,8 +61,16 @@ if (process.env.PLATFORM_STUDY === "firefox") {
       return;
     }
     for (const id of ["grayscott", "physarum", "lsystem", "fluid"]) {
-      if (id === "physarum" && !features.blend) {
-        await expect(page.locator('option[value="physarum"]')).toBeDisabled();
+      if (
+        id === "physarum" &&
+        (await page
+          .locator('#simulation option[value="physarum"]')
+          .isDisabled())
+      ) {
+        const reason = page.locator("#swarm-support");
+        await expect(reason).toBeVisible();
+        await expect(reason).toContainText("Physarum unavailable.");
+        report.physarumUnavailable = await reason.innerText();
         continue;
       }
       await page.locator("#simulation").selectOption(id);

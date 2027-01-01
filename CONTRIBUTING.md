@@ -104,7 +104,10 @@ Run `npm run build` twice, first from a clean checkout and then with the cache. 
 
 Run from a clean checkout with dependencies installed, a hardware-backed Chrome session and the verified MediaPipe image described above. Run the following commands in Bash, separately from other benchmarks. Keep new output outside the checkout.
 
+On systems other than macOS, export `GPU_DRIVER` with the verified graphics driver name and version before running these commands. The harness detects the system Metal build automatically on macOS. The first command prepares the local MediaPipe files required by the tracking worker.
+
 ```bash
+node scripts/tracking-assets.mjs || exit 1
 d=$(mktemp -d)
 EVIDENCE_DIR="$d" node scripts/evidence.mjs hardware
 HAND_FIXTURE=/path/to/right_hands.jpg EVIDENCE_DIR="$d" node scripts/evidence.mjs tracking
