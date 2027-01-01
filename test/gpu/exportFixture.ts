@@ -108,11 +108,26 @@ export async function renderFrames(
 }
 
 // Give each tick a unique marker so duplicated canvas contents cannot pass timing checks.
-export async function decodedTickContent(count: number) {
+export async function decodedTickContent(
+  count: number,
+  source: "2d" | "webgl2",
+) {
   const canvas = document.createElement("canvas");
   canvas.width = 192;
   canvas.height = 32;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  const decoded = document.createElement("canvas");
+  decoded.width = canvas.width;
+  decoded.height = canvas.height;
+  const ctx = decoded.getContext("2d", { willReadFrequently: true });
+  const gl =
+    source === "webgl2"
+      ? canvas.getContext("webgl2", {
+          alpha: false,
+          antialias: false,
+          depth: false,
+        })
+      : null;
+  const brush = source === "2d" ? canvas.getContext("2d") : null;
   if (!ctx) throw new Error("Missing 2D context");
   const root = await navigator.storage.getDirectory();
   const name = crypto.randomUUID();
@@ -127,10 +142,20 @@ export async function decodedTickContent(count: number) {
     );
     try {
       for (let tick = 0; tick < count; tick++) {
-        ctx.fillStyle = "black";
-        ctx.fillRect(0, 0, 192, 32);
-        ctx.fillStyle = "white";
-        ctx.fillRect(tick * 32, 0, 32, 32);
+        if (gl) {
+          gl.disable(gl.SCISSOR_TEST);
+          gl.clearColor(0, 0, 0, 1);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.enable(gl.SCISSOR_TEST);
+          gl.scissor(tick * 32, 0, 32, 32);
+          gl.clearColor(1, 1, 1, 1);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+        } else if (brush) {
+          brush.fillStyle = "black";
+          brush.fillRect(0, 0, 192, 32);
+          brush.fillStyle = "white";
+          brush.fillRect(tick * 32, 0, 32, 32);
+        } else throw new Error("Missing marker source");
         const time = Math.round((tick * 1e6) / 60);
         await writer.write(
           tick,

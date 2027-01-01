@@ -22,7 +22,7 @@ Each process times rendering through closing a browser-private file, including r
 
 All six files contained 3,325,289 bytes and decoded to 180 ordered frames over 3.000 seconds. Every timestamp was within 1 ms of its target. All 12 cancellations during encoding or writing left zero bytes committed, a closed encoder and no tracked live GL resources.
 
-At ticks 39, 99 and 159, per-channel mean absolute errors against lossless references were identical between writers. Each comparison sheet matched the [retained sheet](../hardware/comparison.png) by SHA-256. The amplified differences show small errors along the filaments. These three samples cannot establish pixel equivalence for the entire clip. Independent short clips use an alternating white cell to check every batch position and both partial tails.
+At ticks 39, 99 and 159, per-channel mean absolute errors against lossless references were identical between writers. Each comparison sheet matched the [retained sheet](../hardware/comparison.png) by SHA-256. The amplified differences show small errors along the filaments. These three samples cannot establish pixel equivalence for the entire clip. The [cancellation probe](../../../test/gpu/exportStudy.ts) checks the destination size after abort and throws on any committed bytes before returning a release result. Independent 2D and WebGL2 clips use a moving white cell to check every batch position and both partial tails.
 
 ## Reproduce
 

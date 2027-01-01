@@ -114,13 +114,26 @@ test("slowMuxBackpressure holds the batch until all packet writes finish", async
   const waiting = new Promise<void>((resolve) => {
     resume = resolve;
   });
-  mux.add.mockReturnValueOnce(waiting);
+  let finishLast = () => {};
+  const last = new Promise<void>((resolve) => {
+    finishLast = resolve;
+  });
+  mux.add
+    .mockReturnValueOnce(waiting)
+    .mockResolvedValueOnce(undefined)
+    .mockReturnValueOnce(last);
   await write(writer, 0);
   await write(writer, 1);
-  const third = write(writer, 2);
+  let settled = false;
+  const third = write(writer, 2).then(() => {
+    settled = true;
+  });
   await vi.waitFor(() => expect(mux.add).toHaveBeenCalledTimes(1));
   expect(file.close).not.toHaveBeenCalled();
   resume();
+  await vi.waitFor(() => expect(mux.add).toHaveBeenCalledTimes(3));
+  expect(settled).toBe(false);
+  finishLast();
   await third;
   expect(mux.add).toHaveBeenCalledTimes(3);
   await writer.finish();

@@ -39,17 +39,28 @@ test("sameBackendReplay preserves every field hash across a pause and delayed re
   expect(replays).toEqual([live, live]);
 });
 
-test("decodedTickContent across complete and partial VP9 batches", async ({
-  page,
-}) => {
-  await page.goto("./");
-  const expected = ["100000", "010000", "001000", "000100", "000010", "000001"];
-  for (let count = 1; count <= 6; count++) {
-    const frames = await page.evaluate(
-      async (n) =>
-        (await import("./exportFixture.ts" as string)).decodedTickContent(n),
-      count,
-    );
-    expect(frames).toEqual(expected.slice(0, count));
-  }
-});
+for (const source of ["2d", "webgl2"] as const)
+  test(`decodedTickContent ${source} across complete and partial VP9 batches`, async ({
+    page,
+  }) => {
+    await page.goto("./");
+    const expected = [
+      "100000",
+      "010000",
+      "001000",
+      "000100",
+      "000010",
+      "000001",
+    ];
+    for (let count = 1; count <= 6; count++) {
+      const frames = await page.evaluate(
+        async ({ count, source }) =>
+          (await import("./exportFixture.ts" as string)).decodedTickContent(
+            count,
+            source,
+          ),
+        { count, source },
+      );
+      expect(frames).toEqual(expected.slice(0, count));
+    }
+  });
