@@ -65,9 +65,21 @@ test("evidenceRecalculation reproduces completed frames and recovery", async () 
     "| Scenario | Active ms | Results | Losses | Timeouts | Timeouts/min | Stale |",
     "| --- | --- | --- | --- | --- | --- | --- |",
   );
-  expect(host.recovery).toHaveLength(5);
+  expect(host.recoveryRevision).toMatch(/^[a-f0-9]{40}$/);
+  expect(host.recovery.map((r: { scenario: string }) => r.scenario)).toEqual([
+    "normal",
+    "capture-gap",
+    "constrained",
+    "blocked",
+    "manual-retry",
+  ]);
   for (const r of host.recovery) {
     expect(r).toMatchObject({ released: true, terminated: 1, stale: 0 });
+    if (r.scenario !== "blocked") expect(r.results).toBeGreaterThan(0);
+    if (r.scenario === "capture-gap") {
+      expect(r.losses.length).toBeGreaterThan(0);
+      expect(r.results).toBeGreaterThan(r.beforeResume);
+    }
     expect(r.errors).toEqual(
       r.scenario === "blocked" ? ["Hand tracking timed out."] : [],
     );

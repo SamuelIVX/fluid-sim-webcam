@@ -23,11 +23,11 @@ Fluid 512² with display **8.7 / 11.9 / 13.0**. Physarum, one million agents **8
 
 | Scenario | Active ms | Results | Losses | Timeouts | Timeouts/min | Stale |
 | --- | --- | --- | --- | --- | --- | --- |
-| normal | 3050 | 92 | 0 | 0 | 0.00 | 0 |
-| capture-gap | 3049 | 72 | 1 | 0 | 0.00 | 0 |
-| constrained | 3048 | 4 | 4 | 0 | 0.00 | 0 |
-| blocked | 2027 | 0 | 1 | 1 | 29.60 | 0 |
-| manual-retry | 3048 | 91 | 0 | 0 | 0.00 | 0 |
+| normal | 3051 | 91 | 0 | 0 | 0.00 | 0 |
+| capture-gap | 3053 | 70 | 1 | 0 | 0.00 | 0 |
+| constrained | 3052 | 4 | 4 | 0 | 0.00 | 0 |
+| blocked | 2043 | 0 | 1 | 1 | 29.37 | 0 |
+| manual-retry | 3051 | 91 | 0 | 0 | 0.00 | 0 |
 
 ## Fixed two-hand image
 
