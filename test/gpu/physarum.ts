@@ -4,6 +4,7 @@ import { read } from "../../src/gpu/gl";
 import { PhysarumSimulation } from "../../src/sim/modes/PhysarumSimulation";
 import { swarmDefaults as defaults } from "../../src/sim/modes/swarm";
 import type { ControlSample } from "../../src/tracking/InputPipeline";
+import { verifyFields } from "./contract";
 
 function setup(n: number) {
   const gl = document
@@ -42,22 +43,25 @@ export function budget() {
     const info = gl.getExtension("WEBGL_debug_renderer_info");
     if (!info) throw new Error("Unknown renderer");
     const renderer = gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
+    const dt = 1 / 60;
     const frames: number[] = [];
     const pixel = new Uint8Array(4);
     for (let i = 0; i < 330; i++) {
       const start = performance.now();
-      sim.step(1 / 60, { params: defaults, controls: [], latest: null });
+      sim.step(dt, { params: defaults, controls: [], latest: null });
       sim.render(null);
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
       if (gl.getError() !== gl.NO_ERROR || gl.isContextLost())
         throw new Error("Frame failed");
       if (i >= 30) frames.push(performance.now() - start);
     }
+    verifyFields(gl, { trail: sim.trail, counts: sim.counts });
     const samplesUs = frames.map((ms) => Math.round(ms * 1000));
     frames.sort((a, b) => a - b);
     return {
       renderer,
       count: defaults.count,
+      settings: { ...defaults, dt },
       samplesUs,
       frames: frames.length,
       median: (Number(frames[149]) + Number(frames[150])) / 2,

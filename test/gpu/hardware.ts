@@ -23,6 +23,7 @@ export async function chemistryInspectionCost(n: number, active: boolean) {
   if (!gl) throw new Error("No WebGL2");
   const sim = new GrayScottSimulation();
   const grid = { simN: n, canvasW: n, canvasH: n };
+  const dt = 1 / 60;
   const inputs = Array.from({ length: 360 }, (_, i) => ({
     params,
     latest: null,
@@ -67,7 +68,7 @@ export async function chemistryInspectionCost(n: number, active: boolean) {
           if (i % 10 === 0)
             await new Promise((resolve) => setTimeout(resolve, 0));
           const start = performance.now();
-          sim.step(1 / 60, input);
+          sim.step(dt, input);
           sim.render(null);
           readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
           const elapsed = performance.now() - start;
@@ -115,7 +116,7 @@ export async function chemistryInspectionCost(n: number, active: boolean) {
     }
     if (!failure.endsWith("at tick 3") || presented.join() !== "0,1,2")
       throw new Error("Invalid presentation guard");
-    return { runs, failure, presented };
+    return { runs, failure, presented, settings: { ...params, dt } };
   } finally {
     gl.readPixels = readPixels;
     sim.dispose();

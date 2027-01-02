@@ -20,10 +20,9 @@ export async function cycles() {
   const registry = createRegistry();
   const grid = { simN: 64, canvasW: 64, canvasH: 64 };
   const host = new ModeHost(registry, gl, grid);
-  if (gl.getExtension("EXT_float_blend")) probeSwarm(gl);
-  const modes = registry.ids.filter(
-    (id) => id !== "physarum" || gl.getExtension("EXT_float_blend"),
-  );
+  const blend = !!gl.getExtension("EXT_float_blend");
+  if (blend) probeSwarm(gl);
+  const modes = registry.ids.filter((id) => id !== "physarum" || blend);
   for (let i = 0; i < 20; i++) {
     for (const mode of modes) {
       host.select(mode, i);
@@ -107,7 +106,7 @@ export async function cycles() {
   }
   host.stop();
   idle("teardown");
-  return { modes, counts: ownership() };
+  return { modes, blend, counts: ownership() };
 }
 
 // Exercise real camera cleanup without a device, model downloads or timing gates.

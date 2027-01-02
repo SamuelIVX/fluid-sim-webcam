@@ -193,7 +193,7 @@ try {
         precision: fluid.storage.join("/"),
         warmup: 30,
         fixture: { seed: 64 },
-        settings: { sweeps: 30, impulse: "horizontal" },
+        settings: { ...fluid.settings, impulse: "horizontal" },
         metrics: { frame: series(fluid.samplesUs) },
       });
       if (swarm) {
@@ -206,7 +206,7 @@ try {
           precision: "R32F",
           warmup: 30,
           fixture: { seed: 42 },
-          settings: { agents: swarm.count },
+          settings: swarm.settings,
           metrics: { frame: series(swarm.samplesUs) },
         });
       }
@@ -219,7 +219,7 @@ try {
             grid: row.n,
             canvas: [row.n, row.n],
             precision: "RG16F",
-            settings: { active: row.active, guard: "full" },
+            settings: { ...group.settings, active: row.active, guard: "full" },
             metrics: {
               frame: series(row.samplesUs),
               guard: series(row.waitUs),
@@ -322,7 +322,7 @@ try {
           tracking: r.mode,
           fixture: { digest },
           precision: r.precision,
-          settings: { captureHz: 30, width: 640, height: 480 },
+          settings: r.settings,
           metrics: {
             frame: series(r.intervalMs.samplesUs),
             ticks: scalar(r.tickHz, "Hz"),

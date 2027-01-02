@@ -15,12 +15,12 @@ import {
   table,
 } from "../../src/evidence/perfHarness";
 import { GpuFluidSolver } from "../../src/gpu/GpuFluidSolver";
-import { read } from "../../src/gpu/gl";
 import { PlantGrammar } from "../../src/lsystem/grammar";
 import { plantDefaults } from "../../src/lsystem/pose";
 import { turtle } from "../../src/lsystem/turtle";
 import { FluidSimulation } from "../../src/sim/FluidSimulation";
 import { createRegistry } from "../../src/sim/registry";
+import { verifyFields } from "./contract";
 
 const canvas = () => document.createElement("canvas");
 const channel = new MessageChannel();
@@ -93,12 +93,10 @@ function runner(backend: Backend, n: number): Runner {
         throw new Error("Invalid GPU measurement");
     },
     verify() {
-      for (const field of [
-        solver.buffers.dye.read,
-        solver.buffers.velocity.read,
-      ])
-        if (!read(gl, field).every(Number.isFinite))
-          throw new Error("Nonfinite GPU result");
+      verifyFields(gl, {
+        dye: solver.buffers.dye.read,
+        velocity: solver.buffers.velocity.read,
+      });
     },
     dispose() {
       solver.dispose();
