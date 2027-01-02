@@ -37,7 +37,7 @@ Acceptance occurs at tick assignment. Each accepted sample contributes to exactl
 
 1. WHEN a control is active, THE SYSTEM SHALL emit Gaussian splats ending at the fingertip.
 2. WHEN a hand moves, THE SYSTEM SHALL scale velocity by gain and cap magnitude.
-3. WHEN the color scheme changes, THE SYSTEM SHALL map normalized speed to increasing luminance with optional hue or use fixed RGB.
+3. WHEN the color scheme changes, THE SYSTEM SHALL use the original increasing-luminance speed ramp, fixed RGB or an editable speed gradient for new dye.
 4. WHEN dye advances, THE SYSTEM SHALL apply adjustable dissipation once per tick.
 5. WHEN the display renders, THE SYSTEM SHALL upsample RGB bilinearly.
 6. WHEN time accumulates, THE SYSTEM SHALL advance fixed ticks using the shared sample schedule.
@@ -78,7 +78,7 @@ Start with pointer input and keep it selectable during camera initialization or 
 
 For strokeStart use the current point alone. Otherwise compute `m=max(1,ceil(d/r))` from distance d and positive finite radius r in cells. Check the count before creating any array or issuing a draw. Never clamp an excessive count, which would violate spacing. Live rejection reports the limit, skips the sample before tick assignment and flags the next active sample as strokeStart. Replay preflight rejects an invalid recording under the same limit (06).
 
-Place m centers at fractions j/m for j=1…m, each with 1/m of the capped impulse and dye. Clear the previous point on inactivity or reset. Use the same conversion during replay. A perceptually ordered ramp increases relative luminance with speed and can also vary hue. Retain fixed color mode.
+Place m centers at fractions j/m for j=1…m, each with 1/m of the capped impulse and dye. Clear the previous point on inactivity or reset. Use the same conversion during replay. A perceptually ordered ramp increases relative luminance with speed and can also vary hue. Retain fixed color mode. For [custom gradients](21-visual-customization.md), interpolate normalized RGB between adjacent stops at min(1, speed / (2N)) before dividing by m. Never recolor existing dye.
 
 ## Current State
 

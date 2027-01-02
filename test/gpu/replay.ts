@@ -1,16 +1,18 @@
 // Sample actual GPU dye and velocity after each completed step without touching production draws.
 
 import { FluidApp } from "../../src/app/FluidApp";
+import { palette, palettes } from "../../src/app/gradient";
 import { ModeHost } from "../../src/app/ModeHost";
 import { brush } from "../../src/app/SplatController";
 import { GpuFluidSolver } from "../../src/gpu/GpuFluidSolver";
 import { read } from "../../src/gpu/gl";
 import { playbackFactory } from "../../src/record/fluid";
 import { OfflineRenderer } from "../../src/record/OfflineRenderer";
-import { validated } from "../../src/record/serialize";
+import { deserialize, serialize } from "../../src/record/serialize";
 import { createRegistry } from "../../src/sim/registry";
 
-export async function compareReplay() {
+export async function compareReplay(gradient = false) {
+  const original = palettes.Lava;
   const grid = { simN: 64, canvasW: 64, canvasH: 64 };
   const hashes: number[] = [];
   const step = GpuFluidSolver.prototype.step;
@@ -33,6 +35,7 @@ export async function compareReplay() {
   try {
     const app = new FluidApp(host);
     app.select("fluid", 0);
+    if (gradient) app.configure({ ...brush, colorScheme: palette("Ocean") }, 1);
     app.record(64, 64, 30);
     app.frame(0);
     app.source(1, "camera");
@@ -46,32 +49,41 @@ export async function compareReplay() {
     }
     hand(5, 0.3);
     app.frame(17);
-    app.configure({ ...brush, colorScheme: "fixed" }, 1);
+    app.configure(
+      { ...brush, colorScheme: gradient ? palette("Lava") : "fixed" },
+      1,
+    );
     hand(20, 0.4);
     app.frame(34);
     app.suspend(true, 35);
     app.frame(30035);
     app.suspend(false, 30036);
     app.frame(30036);
+    if (gradient) app.configure({ ...brush, colorScheme: "fixed" }, 1);
     hand(30040, 0.8);
     app.frame(30053);
     app.frame(30087);
-    const r = validated(app.recorder.stop());
+    const recording = app.recorder.stop();
+    if (!recording) throw new Error("Missing motion");
+    const json = serialize(recording);
+    const frames: string[][] = [];
     const live = hashes.splice(0);
     const replays = [];
     for (const delay of [0, 15]) {
       const abort = new AbortController();
-      const factory = playbackFactory(
-        registry,
-        document.createElement("canvas"),
-        abort,
-      );
+      const canvas = document.createElement("canvas");
+      const factory = playbackFactory(registry, canvas, abort);
+      if (gradient && delay) palettes.Lava = ["#000000", "#000000", "#000000"];
+      const r = deserialize(json);
+      const pixels: string[] = [];
+      frames.push(pixels);
       await new OfflineRenderer(2048, grid).render(
         factory,
         r,
         { gridScale: 1, canvasScale: 1, tickRate: 60, output: "preview" },
         async () => ({
           async write() {
+            pixels.push(canvas.toDataURL());
             await new Promise((resolve) => setTimeout(resolve, delay));
           },
           async abort() {},
@@ -81,8 +93,9 @@ export async function compareReplay() {
       );
       replays.push(hashes.splice(0));
     }
-    return { live, replays };
+    return { live, replays, frames };
   } finally {
+    palettes.Lava = original;
     host.stop();
     GpuFluidSolver.prototype.step = step;
   }

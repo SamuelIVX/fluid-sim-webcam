@@ -2,6 +2,8 @@
 
 import { DeviceSupport } from "./app/deviceSupport";
 import { FluidApp } from "./app/FluidApp";
+import { fromHex } from "./app/gradient";
+import { gradientEditor } from "./app/gradientEditor";
 import { ModeHost } from "./app/ModeHost";
 import { motionPreference } from "./app/motionPreference";
 import { storage } from "./app/performance";
@@ -9,7 +11,7 @@ import { performancePanel } from "./app/performancePanel";
 import { candidates, GraphicsUnavailable } from "./capabilities";
 import { parity } from "./common/params";
 import { sessionPanel } from "./record/panel";
-import { FluidSimulation } from "./sim/FluidSimulation";
+import { defaults, FluidSimulation } from "./sim/FluidSimulation";
 import { presets } from "./sim/modes/chemistry";
 import { createRegistry } from "./sim/registry";
 import { trackingPanel } from "./trackingPanel";
@@ -75,21 +77,26 @@ let n = 256;
 let app: FluidApp;
 // The host records requested modes before init, but settings belong to the last successful selection.
 let settingsMode: string | undefined;
+const editor = element<HTMLFieldSetElement>("gradient");
+const gradient = gradientEditor(editor, ink);
 function ink() {
+  editor.hidden =
+    scheme.value !== "gradient" || !ready || app.host.id !== "fluid";
   if (!ready || !("solver" in app.settings)) return;
-  const rgb = parseInt(color.value.slice(1), 16);
+
   const { radiusFrac, maxDelta, forceGain, decay } = app.settings;
   app.configure(
     {
       radiusFrac,
       maxDelta,
       forceGain,
-      colorScheme: scheme.value === "fixed" ? "fixed" : "speed",
-      fixedColor: [
-        ((rgb >> 16) & 255) / 255,
-        ((rgb >> 8) & 255) / 255,
-        (rgb & 255) / 255,
-      ],
+      colorScheme:
+        scheme.value === "gradient"
+          ? gradient()
+          : scheme.value === "fixed"
+            ? "fixed"
+            : "speed",
+      fixedColor: fromHex(color.value),
     },
     decay,
   );
@@ -111,7 +118,7 @@ function sliders() {
       ? "Drag or hold your fingertip near the trails to steer the swarm. Release to let it roam."
       : chemical
         ? "Drag or move your finger to seed a pattern. Adjust Feed and Kill to change how it grows."
-        : "Drag to paint with a mouse, pen or touch. Faster strokes make brighter ink.";
+        : "Drag to paint with a mouse, pen or touch. Choose an ink style below.";
   clear.textContent = app.host.id !== "fluid" ? "Reset" : "Clear";
   syncSliderFeedback();
   const panel = element("parameters");
@@ -255,7 +262,7 @@ function sync() {
   preset.disabled = pause.disabled = !ready;
   simulation.disabled =
     busy || !app || support.failures.size === simulation.length;
-  scheme.disabled = color.disabled = !ready;
+  editor.disabled = scheme.disabled = color.disabled = !ready;
   if (ready) retry.disabled = busy || sessions.recording;
   for (const field of document.querySelectorAll<HTMLInputElement>(
     "#parameters input",
@@ -356,7 +363,19 @@ function selectMode(
         app.suspend(true, performance.now());
       }
       try {
-        app.select(id, 0, id === requested ? previous : undefined);
+        const restored = id === requested ? previous : undefined;
+        app.select(
+          id,
+          0,
+          restored ??
+            (id === "fluid" && scheme.value === "gradient"
+              ? {
+                  ...defaults,
+                  colorScheme: gradient(),
+                  fixedColor: fromHex(color.value),
+                }
+              : undefined),
+        );
         if (initial && id === requested) app.host.intro();
         // Some modes allocate geometry only on their first draw.
         show();

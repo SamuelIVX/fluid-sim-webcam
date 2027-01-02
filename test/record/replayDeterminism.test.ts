@@ -1,9 +1,11 @@
 // Compare the live tick stream against offline conversion at the same resolution.
+
 import { expect, test, vi } from "vitest";
 import { FluidApp } from "../../src/app/FluidApp";
+import { palette } from "../../src/app/gradient";
 import { brush, SplatController } from "../../src/app/SplatController";
 import { OfflineRenderer } from "../../src/record/OfflineRenderer";
-import { validated } from "../../src/record/serialize";
+import { deserialize, serialize, validated } from "../../src/record/serialize";
 import { fluidHost } from "../sim/fluidHost";
 
 test("recordPause keeps idle ticks and emits a single break before resumed input", async () => {
@@ -122,4 +124,48 @@ test("sealing after a failed step discards controls from the incomplete tick", (
     totalTicks: 1,
     events: [],
   });
+});
+
+test("gradientReplay snapshots only the last valid editor change before a tick", () => {
+  const app = new FluidApp(fluidHost({ step: vi.fn(), render: vi.fn() }, 64));
+  const initial = palette("Aurora");
+  app.configure({ ...brush, colorScheme: initial }, 1);
+  initial.stops.reverse();
+  app.record(64, 64, 30);
+  app.frame(0);
+  app.configure({ ...brush, colorScheme: palette("Ocean") }, 1);
+  const final = palette("Lava");
+  app.configure({ ...brush, colorScheme: final }, 1);
+  final.stops.reverse();
+  expect(() => app.configure({ ...brush, colorScheme: final }, 1)).toThrow();
+  expect(app.settings).toMatchObject({ colorScheme: palette("Lava") });
+  app.frame(17);
+  const r = validated(app.recorder.stop());
+  expect(r.params).toMatchObject({ colorScheme: palette("Aurora") });
+  expect(r.events).toEqual([
+    expect.objectContaining({
+      kind: "setting",
+      key: "colorScheme",
+      value: palette("Lava"),
+    }),
+  ]);
+});
+
+test("a gradient between fixed ticks reopens as v5 with explicit stops", () => {
+  const app = new FluidApp(fluidHost({ step: vi.fn(), render: vi.fn() }, 64));
+  const fixed = { ...brush, colorScheme: "fixed" as const };
+  app.configure(fixed, 1);
+  app.record(64, 64, 30);
+  app.frame(0);
+  app.frame(17);
+  app.configure({ ...brush, colorScheme: palette("Neon") }, 1);
+  app.frame(34);
+  app.configure(fixed, 1);
+  app.frame(51);
+  const r = deserialize(serialize(validated(app.recorder.stop())));
+  expect(r.schemaVersion).toBe(5);
+  expect(r.events).toMatchObject([
+    { tick: 1, key: "colorScheme", value: palette("Neon") },
+    { tick: 2, key: "colorScheme", value: "fixed" },
+  ]);
 });

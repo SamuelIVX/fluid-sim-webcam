@@ -3,11 +3,12 @@ import type { Splat } from "../gpu/steps";
 import type { ControlSample } from "../tracking/InputPipeline";
 import type { Point } from "../tracking/transform";
 
+import { type Gradient, sampleGradient } from "./gradient";
 export interface SplatConfig {
   forceGain: number;
   radiusFrac: number;
   maxDelta: number;
-  colorScheme: "speed" | "fixed";
+  colorScheme: "speed" | "fixed" | Gradient;
   fixedColor: Splat["color"];
 }
 export const brush: SplatConfig = {
@@ -54,7 +55,9 @@ export class SplatController {
     const rgb: Splat["color"] =
       c.colorScheme === "fixed"
         ? c.fixedColor
-        : [0.03 + 0.94 * t, 0.65 + 0.35 * t, 1 - 0.45 * t];
+        : typeof c.colorScheme === "object"
+          ? sampleGradient(c.colorScheme, t)
+          : [0.03 + 0.94 * t, 0.65 + 0.35 * t, 1 - 0.45 * t];
     const color: Splat["color"] = [
       rgb[0] / count,
       rgb[1] / count,

@@ -161,7 +161,7 @@ export async function compare(source: string, mode: "worker" | "main" | "off") {
     });
     if (!("solver" in app.settings))
       throw new Error("Expected fluid tracking settings");
-    const { fixedColor, ...settings } = app.settings;
+    const { fixedColor, colorScheme, ...settings } = app.settings;
     const debug = gl.getExtension("WEBGL_debug_renderer_info");
     return {
       renderer: gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),
@@ -169,6 +169,10 @@ export async function compare(source: string, mode: "worker" | "main" | "off") {
         solver.buffers.pressure.read.format === gl.R32F ? "R32F" : "R16F",
       settings: {
         ...settings,
+        colorScheme:
+          typeof colorScheme === "string"
+            ? colorScheme
+            : JSON.stringify(colorScheme),
         fixedColor: fixedColor.join(","),
         dt: parity.dt,
         captureHz,

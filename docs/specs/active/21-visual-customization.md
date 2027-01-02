@@ -69,9 +69,9 @@ Extend `recordingVersion` to inspect initial parameters, mode events and each co
 
 ## Current State
 
-- [verified] `SplatController` uses fixed and speed schemes and divides color across centers. `FluidApp.update` records changed keys separately.
+- [verified] `SplatController` divides fixed, speed or custom gradient colors across centers. The editor commits explicit stops. Same-backend tests compare per-tick fields and offline pixels after replacing a palette.
 - [verified] At `b195e46` the version calculation inspects modes alone and the validator accepts 1–4.
-- [unverified] Editing throughput and high-density gradient capture need browser measurements.
+- [verified] In Chrome on an M4, 300 alternating hex input and change pairs on the paused editor took about 0.1 ms at p95 for synchronous handlers, excluding layout and paint. A synthetic eight-stop change every tick saved and reopened 18,894 ticks in 16,773,040 bytes. The next change exceeded the compact motion limit. This count depends on the serialized channel values.
 
 ## Tests
 

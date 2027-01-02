@@ -2,6 +2,8 @@
 
 [Open Ink studio](https://samuelivx.github.io/fluid-sim-webcam/gpu.html) to paint with your index finger, a mouse, touch or a pen. Choose **Enable camera** and hold your hand in view to start drawing. Drag on the tank to take over, then choose **Use hand** to switch back. Speed controls brightness by default. Pick a fixed color, change the brush radius or adjust how much dye remains after each tick.
 
+Choose **Gradient** under **Ink** to map slow and fast strokes to different colors. Start with one of seven presets, then adjust two to eight stops with the color picker or a hex value. Existing dye keeps its color. **Export preset** saves just the stops and format version. **Import preset** reads a local JSON file up to 4 KiB. **Reset** restores the selected preset or Aurora after an import.
+
 [Explore the benchmark report](docs/evidence/README.md) for CPU and GPU timings, four views of a single fluid tick and a [2048² replay](docs/evidence/replay.webm).
 
 Choose **Gray–Scott** under **Mode** to grow patterns from a central patch. Draw to seed new regions, then lift your finger and watch them spread. **Coral** and **Cells** change Feed and Kill while preserving your diffusion rates and brush radius. Switching modes clears the grid.
@@ -26,7 +28,7 @@ Open **Record & replay** in Ink studio. **Record** clears the tank and starts a 
 
 Record up to **10 minutes** or **60,000 events**. Dense hand input may reach the size limit sooner. Files can be up to **16 MiB**, with 4 KiB reserved in the compact motion budget for diagnostics. Capture keeps the last complete tick at the limit. If an older file exceeds these limits, opening it leaves the current clip intact. See the [format and limits](docs/specs/active/06-motion-recording-offline-rerender.md#recording-limits).
 
-Fluid-only recordings keep the version 1 JSON format. Gray–Scott requires version 2, Physarum requires version 3 and L-system requires version 4. Mixed recordings use the highest version needed by any recorded mode. When replaying at a larger grid size, sensor reach and step size scale with the grid. The agent count stays fixed.
+Fluid recordings using only Speed gradient or Fixed color keep the version 1 JSON format. Gray–Scott requires version 2, Physarum requires version 3 and L-system requires version 4. Custom gradients require version 5 and store the actual colors and positions. Recordings use the highest version needed by any mode or setting in the clip. When replaying at a larger grid size, sensor reach and step size scale with the grid. The agent count stays fixed.
 
 Keep the original settings to reproduce a run on the same device. A larger simulation grid or more pressure sweeps can change the flow. Output size controls the image dimensions independently. Timing stays at 60 ticks per second, even if rendering takes longer.
 
@@ -153,7 +155,7 @@ Laptop configuration checked locally. Desktop details are provisional. Verify th
 | Graphics capabilities | 18 | 19–22 | Shared probe outcomes, local fallback and preserved clips |
 | Live metrics | 19 | 20 | Bounded local aggregates independent of recorded inputs |
 | [Performance comparisons](CONTRIBUTING.md#compare-performance-evidence) | 20 | 21–22 | Matched workloads, explicit identities and resource lifetimes |
-| Gradient brush (planned) | 21 | 22 | New dye only and version 5 feature detection |
+| Gradient brush | 21 | 22 | New dye only and version 5 feature detection |
 | Confinement (planned) | 22 | Future field views | Optional pre-projection force and version 6 playback |
 
 ## Differential Oracle Contract
