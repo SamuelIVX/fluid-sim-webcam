@@ -130,6 +130,35 @@ export function project(g: Grid, u: Field, v: Field, p: SolverParams) {
   setBnd(g, "v", v);
 }
 
+export function computeCurl(g: Grid) {
+  const { u, v, N, stride: s, index } = g;
+  g.curl ??= new Float32Array(u.length);
+  const curl = g.curl;
+  for (let j = 1; j <= N; j++)
+    for (let i = 1; i <= N; i++) {
+      const k = index(i, j);
+      curl[k] = 0.5 * (v[k + 1]! - v[k - 1]! - (u[k + s]! - u[k - s]!));
+    }
+  setBnd(g, "scalar", curl);
+  return curl;
+}
+
+export function confine(g: Grid, gain: number) {
+  const { u, v, N, stride: s, index } = g;
+  const curl = computeCurl(g);
+  // The force depends only on frozen curl and the velocity of this cell.
+  for (let j = 1; j <= N; j++)
+    for (let i = 1; i <= N; i++) {
+      const k = index(i, j);
+      const x = (Math.abs(curl[k + 1]!) - Math.abs(curl[k - 1]!)) / 2;
+      const y = (Math.abs(curl[k + s]!) - Math.abs(curl[k - s]!)) / 2;
+      const f = (gain * curl[k]!) / Math.max(Math.hypot(x, y), 1e-6);
+      u[k] = u[k]! + y * f;
+      v[k] = v[k]! - x * f;
+    }
+  setBnd(g, "u", u);
+  setBnd(g, "v", v);
+}
 export function velStep(g: Grid, p: SolverParams) {
   validate(p, g.N);
   const { u, v, u0, v0, du, dv } = g;
@@ -140,6 +169,7 @@ export function velStep(g: Grid, p: SolverParams) {
   project(g, u0, v0, p);
   advect(g, "u", u, u0, u0, v0, p.dt);
   advect(g, "v", v, v0, u0, v0, p.dt);
+  if (p.vorticityStrength) confine(g, p.dt * p.vorticityStrength);
   project(g, u, v, p);
 }
 

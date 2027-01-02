@@ -77,6 +77,7 @@ A diagnostics envelope contains `revision` (string), `device` (object with optio
 | 3 | physarum | integer `count` 1–2000000, `sensorAngle` and `turnAngle` 0–180, `distance` 0–64, `stepSize` 0–8, `deposit` 0–2, `diffuse` and `decay` 0–1 |
 | 4 | lsystem | `minAngle` and `maxAngle` 0–90, `minSpread` and `maxSpread` 0–1, integer `minDepth` 1–8 and `maxDepth` 1–9. Each minimum must be strictly below its maximum. |
 | 5 | fluid | Same parameters as v1 with a [gradient](21-visual-customization.md) for `colorScheme`. Store `{kind: "gradient", stops: [{position, rgb}, …]}` with 2–8 strictly increasing positions from 0 through 1 and three finite channels in [0, 1]. |
+| 6 | fluid | Optional `vorticityStrength` with positive values 0.25, 0.5, 1, 2 or 4, alongside legacy or gradient ink. Omit zero on entry. A zero setting turns an active force off. |
 
 Use the **highest minimum version** among initial settings, mode entries and committed setting changes. A gradient requires v5 even after a return to fixed color. Coalesce pending gradient edits before the next tick and save the stops independently of the palette catalog. Reject both higher and lower declarations, including future versions. The [versionMatrix test](../../../test/record/serialize.test.ts) builds one valid single-mode clip per row from its defaults, then rejects each with any other declared version. Additional examples with valid mode defaults and ordered events follow.
 
@@ -87,8 +88,11 @@ Use the **highest minimum version** among initial settings, mode entries and com
 | Physarum → fluid | 3 | `count` = 1.5 |
 | L-system → Physarum | 4 | Equal depth endpoints |
 | Gradient → fixed | 5 | Duplicate stop positions |
+| Positive vorticity → zero | 6 | Strength 0.75 |
 
 Every event contains `kind`, `tick` in [0, totalTicks), strictly increasing `sequence` and `tSec` between 0 and (tick + 1) / tickRate. Ticks never decrease. A `mode` event carries a new mode, seed and complete parameters. A `setting` carries a key and value valid for the active mode. A `control` carries booleans `active` and `strokeStart`, `gridPos` and `gridVel` with x/y components, and optionally 21 x/y/z landmarks. An inactive control has zero velocity, no landmarks and no stroke start. Apply edits before controls at the same tick, preserving each group's order.
+
+After each tick’s edits, scale the recorded strength by the new simulation grid width divided by the recorded grid width. Use a fresh settings copy. Canvas scaling never multiplies the strength. Reserve 60 bytes per grid cell for the live grid and for v6 replay, including retained RG32F velocity and R32F curl even if first enabled by a later event. Earlier replay grids keep the 40-byte estimate. Keep the larger swarm estimate where applicable.
 
 For incompatible changes, assign a new version, document its keys and migration rules and add old-reader rejection and backward-reading fixtures. Keep earlier formats readable within the resource limits below.
 

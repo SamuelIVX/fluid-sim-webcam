@@ -2,7 +2,7 @@
 import { expect, test } from "vitest";
 import { parity } from "../src/common/params";
 import { type Passes, runTick } from "../src/gpu/steps";
-import { assertParity, projection } from "./gpu/contract";
+import { assertParity, calibratedRange, projection } from "./gpu/contract";
 
 const input = {
   gridX: 1,
@@ -17,6 +17,8 @@ function record(log: unknown[]): Passes {
     splat: (...args) => log.push(["splat", ...args]),
     diffuse: (...args) => log.push(["diffuse", ...args]),
     project: (...args) => log.push(["project", ...args]),
+    prepareVelocity: (enabled) => log.push(["prepare", enabled]),
+    confine: (gain) => log.push(["confine", gain]),
     advect: (...args) => log.push(["advect", ...args]),
   };
 }
@@ -29,6 +31,7 @@ test("positive rates preserve operator order and use the same sweep count", () =
     diff: 6,
   });
   expect(log).toEqual([
+    ["prepare", false],
     ["splat", "velocity", input],
     ["diffuse", "velocity", 5, 7],
     ["project", 7, false],
@@ -43,6 +46,7 @@ test("zero rates skip only diffusion", () => {
   const log: unknown[] = [];
   runTick(record(log), 128, parity.dt, [], parity);
   expect(log).toEqual([
+    ["prepare", false],
     ["project", 30, false],
     ["advect", "velocity", 1 / 60, 1],
     ["project", 30, true],
@@ -106,4 +110,30 @@ test("rejectMismatch before trajectory scoring", () => {
   expect(() => assertParity(128, parity, trace.reverse(), false)).toThrow(
     "order",
   );
+});
+
+test("confinement uses the fixed tick after advection and before projection", () => {
+  const log: unknown[] = [];
+  runTick(record(log), 128, parity.dt, [], { ...parity, vorticityStrength: 2 });
+  expect(log).toEqual([
+    ["prepare", true],
+    ["project", 30, false],
+    ["advect", "velocity", 1 / 60, 1],
+    ["confine", 2 / 60],
+    ["project", 30, true],
+    ["advect", "dye", 1 / 60, 0.995],
+  ]);
+});
+
+test("calibratedRange withholds all failed settings and stops at the first gap", () => {
+  expect(calibratedRange([false, false, false, false, false, false])).toEqual([
+    0,
+  ]);
+  expect(calibratedRange([true, false, true, true, true, true])).toEqual([0]);
+  expect(calibratedRange([true, true, true, false, true, true])).toEqual([
+    0, 0.25, 0.5,
+  ]);
+  expect(calibratedRange([true, true, true, true, true, true])).toEqual([
+    0, 0.25, 0.5, 1, 2, 4,
+  ]);
 });

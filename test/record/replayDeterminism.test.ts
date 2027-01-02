@@ -169,3 +169,36 @@ test("a gradient between fixed ticks reopens as v5 with explicit stops", () => {
     { tick: 2, key: "colorScheme", value: "fixed" },
   ]);
 });
+
+test("live confinement rejects unsupported values atomically and omits untouched defaults", () => {
+  const step = vi.fn();
+  const app = new FluidApp(fluidHost({ step, render: vi.fn() }, 64));
+  app.record(64, 64, 30);
+  app.frame(0);
+  for (const value of [-1, 0.1, 0.75, 3, 5, NaN, Infinity])
+    expect(() => app.parameter("vorticityStrength", value)).toThrow(
+      "vorticityStrength",
+    );
+  app.parameter("vorticityStrength", 0);
+  app.frame(17);
+  const legacy = validated(app.recorder.stop());
+  expect(legacy.schemaVersion).toBe(1);
+  expect(legacy.events).toEqual([]);
+  if (!("solver" in legacy.params)) throw new Error("Expected fluid");
+  expect(() =>
+    app.select("fluid", 42, { ...legacy.params, vorticityStrength: 3 }),
+  ).toThrow("vorticityStrength");
+  app.parameter("vorticityStrength", 1);
+  app.record(64, 64, 30);
+  app.frame(34);
+  app.parameter("vorticityStrength", 0);
+  app.frame(51);
+  app.parameter("vorticityStrength", 2);
+  expect(step.mock.calls.map((c) => c[2].vorticityStrength ?? 0)).toEqual([
+    0, 1, 0,
+  ]);
+  const saved = validated(app.recorder.stop());
+  expect(saved.schemaVersion).toBe(6);
+  expect(saved.params).toMatchObject({ vorticityStrength: 1 });
+  expect(saved.events).toMatchObject([{ key: "vorticityStrength", value: 0 }]);
+});

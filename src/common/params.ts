@@ -1,4 +1,6 @@
 // Shared numerical contract for the reference and texture solvers.
+// Stored strengths are discrete. Replay scales only the per-tick solver input.
+export const vorticityLevels: readonly number[] = [0, 0.25, 0.5, 1, 2, 4];
 export interface SolverParams {
   dt: number;
   visc: number;
@@ -6,6 +8,7 @@ export interface SolverParams {
   solver: "jacobi" | "gauss-seidel";
   iters: number;
   decay: number;
+  vorticityStrength?: number;
 }
 export const parity: Readonly<SolverParams> = {
   dt: 1 / 60,
@@ -28,6 +31,10 @@ export function validate(p: SolverParams, N: number) {
   diffusionCoefficient(p.visc, p.dt, N);
   diffusionCoefficient(p.diff, p.dt, N);
   if (
+    (p.vorticityStrength !== undefined &&
+      (p.vorticityStrength < 0 ||
+        !Number.isFinite(p.vorticityStrength) ||
+        !Number.isFinite(Math.fround(p.vorticityStrength)))) ||
     p.dt !== parity.dt ||
     !Number.isSafeInteger(p.iters) ||
     p.iters < 1 ||

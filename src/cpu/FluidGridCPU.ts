@@ -20,6 +20,7 @@ export function makeGrid(N = 128) {
     pressure: field(),
     div: field(),
     scratch: field(),
+    curl: undefined as Float32Array | undefined,
   };
 }
 export type FluidGridCPU = ReturnType<typeof makeGrid>;

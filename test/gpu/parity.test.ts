@@ -1,7 +1,9 @@
 // Browser-only checks require real render targets and readbacks.
 
 import { expect, test } from "@playwright/test";
+import { vorticityLevels } from "../../src/common/params";
 import { cpuCorner, samples } from "../cpu/corners";
+import { calibratedRange, candidates } from "./contract";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("./");
@@ -36,8 +38,10 @@ if (process.env.GPU_SOAK === "1") {
   test("gpuSoak", async ({ page }) => {
     test.setTimeout(1200000);
     page.on("console", (msg) => console.log(msg.text()));
-    const report = await page.evaluate(async () =>
-      (await import("./fixtures.ts" as string)).soak(),
+    const report = await page.evaluate(
+      async (strength) =>
+        (await import("./fixtures.ts" as string)).soak(64, strength),
+      Number(process.env.STRENGTH ?? 0),
     );
     console.log(report);
     expect(report.ticks).toBe(10000);
@@ -117,8 +121,8 @@ test("trajectory rejects nonfinite dye even when velocity is valid", async ({
       prototype.shaderSource = function (shader, source) {
         // Leave the startup probe and velocity advection unchanged.
         const faulty = source.replace(
-          "if (vectorField) result.xy",
-          "if (!vectorField && decay < 1.0) result.g = uintBitsToFloat(0x7fc00000u); if (vectorField) result.xy",
+          "* decay;",
+          "* decay; if (!vectorField && decay < 1.0) result.g = uintBitsToFloat(0x7fc00000u);",
         );
         original.call(this, shader, faulty);
       };
@@ -191,4 +195,118 @@ test("diagonalCornerParity verifies both precisions against the oracle and CPU",
       }
     }
   }
+});
+
+if (process.env.GPU_HARDWARE === "1" && process.env.CALIBRATE === "1") {
+  test("calibrate completed frames", async ({ page }) => {
+    test.setTimeout(300000);
+    const passed: boolean[] = [];
+    for (const strength of candidates) {
+      const r = await page.evaluate(async (vorticityStrength) => {
+        const { parity } = await import("../../src/common/params.ts" as string);
+        return (await import("./fixtures.ts" as string)).budget({
+          ...parity,
+          vorticityStrength,
+        });
+      }, strength);
+      expect(r.renderer).toMatch(/Apple M4/);
+      expect(r.frames).toBe(300);
+      passed.push(r.median <= 16.6);
+      const times = r.samplesUs.sort((a: number, b: number) => a - b);
+      console.log(
+        JSON.stringify({
+          strength,
+          renderer: r.renderer,
+          median: r.median,
+          p95: times[284] / 1000,
+          p99: times[296] / 1000,
+        }),
+      );
+    }
+    expect(calibratedRange(passed)).toEqual(vorticityLevels);
+  });
+}
+
+if (process.env.CALIBRATE === "1") {
+  for (const half of [false, true])
+    for (const strength of candidates) {
+      test(`calibrate numerical ${strength} half=${half}`, async ({ page }) => {
+        const row = await page.evaluate(
+          async ({ strength, half }) => {
+            const ops = await import("./operators.ts" as string);
+            const { error } = (
+              await import("./fixtures.ts" as string)
+            ).trajectory(strength, half);
+            return {
+              strength,
+              half,
+              error,
+              ...ops.isolatedConfinement(strength, half),
+              ...ops.vortexRetention(strength, half),
+            };
+          },
+          { strength, half },
+        );
+        console.log(JSON.stringify(row));
+        if (vorticityLevels.includes(strength)) {
+          expect(row.error).toBeLessThanOrEqual(0.02);
+          expect(row.curlError).toBeLessThanOrEqual(0.001);
+          expect(row.forceError).toBeLessThanOrEqual(0.001);
+          if (strength) {
+            const baseline = await page.evaluate(async () =>
+              (await import("./operators.ts" as string)).vortexRetention(0),
+            );
+            expect(row.cpuEnergy[2]).toBeGreaterThan(baseline.cpuEnergy[2]);
+            expect(row.gpuEnergy[2]).toBeGreaterThan(baseline.gpuEnergy[2]);
+          }
+        }
+      });
+    }
+}
+
+test("curlLifetime rejects unavailable targets, reuses and releases both precisions", async ({
+  page,
+}) => {
+  const result = await page.evaluate(async () =>
+    (await import("./operators.ts" as string)).curlLifetime(),
+  );
+  expect(result).toEqual({
+    before: [7, 7, 7],
+    active: [10, 10, 9],
+    reused: [10, 10, 9],
+    resized: [7, 7, 7],
+    fallback: true,
+    full: true,
+    remaining: [0, 0, 0],
+  });
+});
+test("analyticCurl compares both signed passes at walls and corners", async ({
+  page,
+}) => {
+  for (const half of [false, true]) {
+    const { curlError, forceError } = await page.evaluate(
+      async (half) =>
+        (await import("./operators.ts" as string)).isolatedConfinement(4, half),
+      half,
+    );
+    expect(curlError).toBeLessThanOrEqual(0.001);
+    expect(forceError).toBeLessThanOrEqual(0.001);
+  }
+});
+
+test("vortexRetention and trajectory parity at the smallest positive strength", async ({
+  page,
+}) => {
+  const result = await page.evaluate(async () => {
+    const { vortexRetention } = await import("./operators.ts" as string);
+    const { trajectory } = await import("./fixtures.ts" as string);
+    return {
+      base: vortexRetention(0),
+      enabled: vortexRetention(0.25),
+      error: trajectory(0.25).error,
+    };
+  });
+  expect(result.error).toBeLessThanOrEqual(0.02);
+  expect(result.enabled.cpuEnergy[2]).toBeGreaterThan(result.base.cpuEnergy[2]);
+  expect(result.enabled.gpuEnergy[2]).toBeGreaterThan(result.base.gpuEnergy[2]);
 });

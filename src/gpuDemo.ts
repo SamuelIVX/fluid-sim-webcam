@@ -9,7 +9,7 @@ import { motionPreference } from "./app/motionPreference";
 import { storage } from "./app/performance";
 import { performancePanel } from "./app/performancePanel";
 import { candidates, GraphicsUnavailable } from "./capabilities";
-import { parity } from "./common/params";
+import { parity, vorticityLevels } from "./common/params";
 import { sessionPanel } from "./record/panel";
 import { defaults, FluidSimulation } from "./sim/FluidSimulation";
 import { presets } from "./sim/modes/chemistry";
@@ -134,15 +134,17 @@ function sliders() {
     field.id = key === "radiusFrac" ? "radius" : key;
     label.htmlFor = field.id;
     label.textContent = spec.label;
+    const levels = key === "vorticityStrength" ? vorticityLevels : undefined;
     field.min = String(spec.min * scale);
-    field.max = String(spec.max * scale);
-    field.step = String(spec.step * scale);
-    field.value = String(
-      Number(Reflect.get(app.settings, key) ?? spec.default) * scale,
-    );
+    field.max = String(levels ? levels.length - 1 : spec.max * scale);
+    field.step = String(levels ? 1 : spec.step * scale);
+    const initial = Number(Reflect.get(app.settings, key) ?? spec.default);
+    field.value = String(levels ? levels.indexOf(initial) : initial * scale);
+    const selected = () =>
+      levels?.[field.valueAsNumber] ?? field.valueAsNumber / scale;
     function showValue() {
       value.textContent =
-        field.value +
+        (levels ? String(selected()) : field.value) +
         (spec.units === "cells" && field.valueAsNumber === 1
           ? " cell"
           : suffix);
@@ -150,7 +152,7 @@ function sliders() {
     }
     field.oninput = () => {
       try {
-        app.parameter(key, field.valueAsNumber / scale);
+        app.parameter(key, selected());
       } catch (error) {
         if (!plant || !(error instanceof RangeError)) throw error;
         field.value = String(Number(Reflect.get(app.settings, key)) * scale);

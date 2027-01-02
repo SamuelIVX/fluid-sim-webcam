@@ -62,7 +62,7 @@ export function plan(
   }
   const pixels = grid.canvasW * grid.canvasH;
   const bytes =
-    storage(grid.simN, includesMode(r, "physarum")) +
+    storage(grid.simN, includesMode(r, "physarum"), r.schemaVersion === 6) +
     storage(live.simN, live.physarum) +
     16 * (pixels + live.canvasW * live.canvasH);
   if (bytes > byteLimit)
@@ -155,7 +155,16 @@ export class OfflineRenderer {
         sim.step(
           controls,
           "iters" in params
-            ? { ...params, iters: o.jacobiIters ?? params.iters }
+            ? {
+                ...params,
+                iters: o.jacobiIters ?? params.iters,
+                ...(params.vorticityStrength
+                  ? {
+                      vorticityStrength:
+                        params.vorticityStrength * (grid.simN / r.liveGridN),
+                    }
+                  : {}),
+              }
             : "count" in params
               ? {
                   ...params,

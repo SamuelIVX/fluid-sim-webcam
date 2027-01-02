@@ -3,6 +3,7 @@
 import * as v from "valibot";
 import { gradientSchema } from "../app/gradient";
 import { centerCount } from "../app/SplatController";
+import { vorticityLevels } from "../common/params";
 import { checkPlant } from "../lsystem/pose";
 import { checkChemistry } from "../sim/modes/chemistry";
 
@@ -34,6 +35,7 @@ const fields = {
   diff: v.literal(0),
   iters: v.pipe(index, v.minValue(1), v.maxValue(256)),
   decay: v.pipe(unit, v.minValue(0.98)),
+  vorticityStrength: v.optional(v.picklist(vorticityLevels)),
   forceGain: positive,
   radiusFrac: v.pipe(unit, v.gtValue(0)),
   maxDelta: positive,
@@ -109,7 +111,7 @@ const event = v.variant("kind", [
   }),
 ]);
 const schema = v.strictObject({
-  schemaVersion: v.picklist([1, 2, 3, 4, 5]),
+  schemaVersion: v.picklist([1, 2, 3, 4, 5, 6]),
   tickRate: v.literal(tickRate),
   captureFps: positive,
   liveGridN: axis,
@@ -151,6 +153,20 @@ export function includesMode(
 export function recordingVersion(
   r: Pick<MotionRecording, "mode" | "params" | "events">,
 ) {
+  const confined = (p: ModeParameters) =>
+    "solver" in p && !!p.vorticityStrength;
+  if (
+    confined(r.params) ||
+    r.events.some((e) =>
+      e.kind === "mode"
+        ? confined(e.params)
+        : e.kind === "setting" &&
+          e.key === "vorticityStrength" &&
+          typeof e.value === "number" &&
+          e.value > 0,
+    )
+  )
+    return 6;
   const gradient = (p: ModeParameters) =>
     "colorScheme" in p && typeof p.colorScheme === "object";
   if (
@@ -177,6 +193,11 @@ export function validateMode(mode: string, p: ModeParameters, path: string) {
     isChemical !== (mode === "grayscott")
   )
     throw new Error(`${path}.params do not match ${mode}`);
+  if (
+    "vorticityStrength" in p &&
+    (mode !== "fluid" || !vorticityLevels.includes(p.vorticityStrength ?? NaN))
+  )
+    throw new Error(`${path}.vorticityStrength`);
   if (isPlant) checkPlant(p, path);
   if (isSwarm) checkSwarm(p, path);
   if (isChemical) checkChemistry(p, path);
@@ -201,7 +222,12 @@ export function validated(input: unknown, supports = supported) {
     sequence = -1;
   let params = r.params;
   if (!supports(r.mode)) throw new Error("Unsupported initial mode");
-  validateMode(r.mode, r.params, "initial");
+  function entry(mode: string, p: ModeParameters, path: string) {
+    validateMode(mode, p, path);
+    if ("solver" in p && p.vorticityStrength === 0)
+      throw new Error(`${path}.vorticityStrength must omit zero defaults`);
+  }
+  entry(r.mode, r.params, "initial");
   for (const [i, e] of r.events.entries()) {
     const path = `events[${i}]`;
     if (e.tick < previous || e.tick >= r.totalTicks)
@@ -212,9 +238,16 @@ export function validated(input: unknown, supports = supported) {
     sequence = e.sequence;
     if (e.kind === "mode") {
       if (!supports(e.mode)) throw new Error(`${path}.mode`);
-      validateMode(e.mode, e.params, path);
+      entry(e.mode, e.params, path);
       params = e.params;
     } else if (e.kind === "setting") {
+      if (
+        e.key === "vorticityStrength" &&
+        (!("solver" in params) ||
+          typeof e.value !== "number" ||
+          (e.value === 0 && !params.vorticityStrength))
+      )
+        throw new Error(`${path}.vorticityStrength`);
       const updated = { ...params, [e.key]: e.value };
       if ("minAngle" in params) {
         params = check(plant, updated, path);

@@ -6,10 +6,13 @@ export function stats(samples: number[]) {
   const at = (p: number) => Number(sorted[Math.ceil(p * sorted.length) - 1]);
   return { median: at(0.5), p95: at(0.95), p99: at(0.99), fps: 1000 / at(0.5) };
 }
-// Pairs for velocity, dye and pressure plus divergence.
+// Reserve both velocity pairs (16-bit and 32-bit) and R32F curl while
+// a live grid or v6 clip can retain them, even after switching back to zero.
 // A swarm can retain two buffers of two million vec3s after decreasing the count.
-export const storage = (n: number, agents = false) =>
-  agents ? Math.max(40 * n * n, 12 * n * n + 48000000) : 40 * n * n;
+export function storage(n: number, agents = false, confinement = true) {
+  const fluid = (confinement ? 60 : 40) * n * n;
+  return agents ? Math.max(fluid, 12 * n * n + 48000000) : fluid;
+}
 
 class Ring<T> {
   private values: T[] = [];
