@@ -91,6 +91,14 @@ Audit follow-up merged. Hardware coverage remains partial.
 - [21 · Visual customization and editable gradients](docs/specs/active/21-visual-customization.md)
 - [22 · Vorticity confinement](docs/specs/active/22-vorticity-confinement.md)
 
+[Planned phases](docs/ROADMAP.md#later-milestones) — one implementation PR per phase by default
+
+- [23 · Numerical visualization and simulation depth](docs/specs/active/23-numerical-visualization.md)
+- [24 · Portability and user experience](docs/specs/active/24-portability-and-experience.md)
+- [25 · Creative tools and recording](docs/specs/active/25-creative-tools.md)
+- [26 · Computational research and optimization](docs/specs/active/26-computational-research.md)
+- [27 · Conditional engineering improvements](docs/specs/active/27-conditional-improvements.md)
+
 ```text
     ┌→ 01 → 02 ─┐
 00 ─┤           ├→ 05 → 06 ┬→ 11 (v1 evidence), 12 (navigation)
@@ -158,7 +166,7 @@ Laptop configuration checked locally. Desktop details are provisional. Verify th
 | Live metrics | 19 | 20 | Bounded local aggregates independent of recorded inputs |
 | [Performance comparisons](CONTRIBUTING.md#compare-performance-evidence) | 20 | 21–22 | Matched workloads, explicit identities and resource lifetimes |
 | Gradient brush | 21 | 22 | New dye only and version 5 feature detection |
-| [Vorticity confinement](docs/evidence/vorticity/README.md) | 22 | Future field views | Optional pre-projection force and version 6 playback |
+| [Vorticity confinement](docs/evidence/vorticity/README.md) | 22 | 23 | Optional pre-projection force and version 6 playback |
 
 ## Differential Oracle Contract
 

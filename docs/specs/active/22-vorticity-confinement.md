@@ -8,7 +8,7 @@ Restore rotational detail lost during velocity advection with optional vorticity
 
 - Package / Module: `fluid-sim-webcam` / fluid velocity, memory planning and motion v6.
 - Modifies: `src/gpuDemo.ts`, `src/common/params.ts`, `src/cpu/solver.ts`, `src/cpu/FluidGridCPU.ts`, `src/gpu/steps.ts`, `src/gpu/GpuFluidSolver.ts`, `src/app/performance.ts`, `src/gpu/shaders/advect.glsl`, `src/gpu/shaders/gradientSubtract.glsl`, `src/sim/FluidSimulation.ts`, `src/app/FluidApp.ts`, `src/record/serialize.ts`, `src/record/OfflineRenderer.ts` and `src/record/Recorder.ts`. Add `src/gpu/shaders/curl.glsl` and `src/gpu/shaders/confinement.glsl`. Extend `test/cpu/solver.test.ts`, `test/cpu/soak.test.ts`, `test/gpu/operators.ts`, `test/gpu/parity.test.ts`, `test/record/serialize.test.ts`, `test/record/exportLimits.test.ts` and `test/record/replayDeterminism.test.ts`. Publish `docs/evidence/vorticity/README.md` and synchronize Specs 01, 02, 05, 06 and 13.
-- Off-limits: alternate pressure solvers (34), non-fluid modes (08–10), display-only effects (24) and the gradient algorithm (21).
+- Off-limits: alternate pressure solvers (26), non-fluid modes (08–10), display-only effects (23) and the gradient algorithm (21).
 
 ## Non-Goals
 

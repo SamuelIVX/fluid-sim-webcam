@@ -8,7 +8,7 @@ Let users inspect frame cadence, simulation load, tracking and export progress d
 
 - Package / Module: `fluid-sim-webcam` / live timing and local presentation.
 - Modifies: `index.html`, `gpu.html`, `src/style.css`, `src/main.ts`, `src/gpuDemo.ts`, `src/app/FluidApp.ts`, `src/tracking/inference.worker.ts`, `src/tracking/types.ts`, `src/tracking/HandTracker.ts`, `src/record/panel.ts` and `src/evidence/perfHarness.ts`. Share the browser panel and download helper in `src/app/`, pass optional timing through `src/trackingPanel.ts` and `src/tracking/scheduling.ts`, and reuse the storage calculation from `src/record/OfflineRenderer.ts`. Add `src/app/performance.ts`, `test/app/performance.test.ts` and `test/browser/performance.spec.ts`.
-- Off-limits: solver passes (01–02), scheduling policy (03), recorded events and diagnostic wrappers (06, 13), adaptive controls (27).
+- Off-limits: solver passes (01–02), scheduling policy (03), recorded events and diagnostic wrappers (06, 13), adaptive controls (24).
 
 ## Non-Goals
 
