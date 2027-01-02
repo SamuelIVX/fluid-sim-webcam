@@ -1,8 +1,8 @@
 # Fluid Sim Webcam after v1
 
-**20 implemented · 21 next.** The [production VP9 comparison](evidence/vp9/README.md) measured a median 30.8% time reduction with an extra 6.4–12.8 MiB sampled peak browser RSS on the reference M4. The studio now reports device support and recovers compatible live modes. Both engines offer opt-in performance diagnostics. Matched performance reports and lifecycle checks are available. Visual customization comes next.
+**Specs 17–22 have merged.** The [production VP9 comparison](evidence/vp9/README.md) measured a median 30.8% time reduction with an extra 6.4–12.8 MiB sampled peak browser RSS on the reference M4. The studio now reports device support and recovers compatible live modes. Both engines offer opt-in performance diagnostics. Matched performance reports and lifecycle checks are available. Fluid supports [editable speed gradients](specs/active/21-visual-customization.md) and [calibrated vorticity confinement](evidence/vorticity/README.md).
 
-The first milestone combines export performance, graphics recovery, diagnostics, creative controls and numerical work. Specs **17–22** define this milestone. Each ships in its own PR. Numbers after 22 describe possible sequencing and may change at review.
+Next, review the first milestone’s release evidence and [outstanding hardware checks](#hardware-validation) before promoting numerical visualization. Numbers after 22 remain provisional.
 
 [Audit disposition](#audit-disposition) · [First milestone](#first-milestone) · [Later milestones](#later-milestones) · [Conditional work](#conditional-work) · [Hardware validation](#hardware-validation) · [Delivery](#delivery)
 
@@ -36,13 +36,13 @@ The independent audit's numbered findings describe the pre-remediation applicati
 | [21 · Visual customization and editable gradients](specs/active/21-visual-customization.md) | C3 | P1 | Seven presets, editable speed gradients and v5 replay | 4–6 |
 | [22 · Vorticity confinement](specs/active/22-vorticity-confinement.md) | D1 | P1 | Calibrated CPU/GPU confinement, retained rotation and v6 replay | 5–8 |
 
-17 and 18 can be designed independently. Deliver sequentially so 19 consumes 18's capability decisions, 20 compares 17–19 and 21–22 each extend a stable recording contract. Allow an estimated 1–2 engineering days for planning and **21–35 total**, excluding review turnaround and device availability.
+Specs 17–22 shipped in separate PRs. Spec 19 uses the capability decisions from 18, and 20 compares performance across 17–19. Specs 21 and 22 extended the recording format while preserving older clips. The original estimate was 21–35 engineering days including planning, excluding review turnaround and device availability.
 
 ### Compatibility decisions
 
 - Preserve the browser-local TypeScript application, independent CPU reference, WebGL2 modes and existing simulation interface. Diagnostics observe workload without driving it.
 - If a mode fails a capability probe, preserve completed motion before automatically selecting a supported WebGL2 mode. A full graphics failure keeps the clip in the current tab with Save JSON and an explicit CPU link. Switching pages starts a fresh tank.
-- Use the maximum version required by the initial state and committed events. Original Fluid requires 1, Gray–Scott 2, Physarum 3 and L-system 4. Planned gradients require 5 and positive confinement requires 6. A gradient followed by Gray–Scott still requires 5. A clip that later turns confinement off still requires 6.
+- Use the maximum version required by the initial state and committed events. Original Fluid requires 1, Gray–Scott 2, Physarum 3 and L-system 4. Custom gradients require 5 and positive confinement requires 6. A gradient followed by Gray–Scott still requires 5. A clip that later turns confinement off still requires 6.
 - Retain 60 Hz ticks, 36,000 ticks, 60,000 events, 16 MiB imports, 4 KiB diagnostic headroom, 2048 pixels per offline axis and the 512 MiB working-storage estimate. Keep old recordings readable without rewriting them.
 
 ## Later milestones
@@ -94,7 +94,7 @@ Run [Spec 16](specs/active/16-hardware-performance.md) alongside delivery. The [
 
 ## Delivery
 
-1. Merge the documentation PR first. Implement one active spec per PR, starting with 17. Record the parent revision and baseline before changing behavior.
+1. Merge the documentation PR first. Implement one active spec per PR. Record the parent revision and baseline before changing behavior.
 2. Add failing regression cases, implement, update affected specs and evidence, then run [local checks](../CONTRIBUTING.md#local-checks) with at most two workers. Include relevant GPU, browser, accessibility, soak, security and mutation coverage. Keep shared CI, protection and Pages settings unchanged.
 3. Review locally and run CodeRabbit CLI before publication. Address verified feedback. Record missing device evidence separately. Keep hardware timings advisory in shared CI.
 4. At the milestone review verify all six release evidence rows, versions 1–6, previous numerical tolerances, resource limits, protected recordings and updated public documentation. Distinguish experiments withheld by their release criteria from shipped controls. Review user experience, measured performance, correctness, browser gaps and new risks before promoting or renumbering the next phase.
