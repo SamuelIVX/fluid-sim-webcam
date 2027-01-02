@@ -2,7 +2,7 @@
 
 **Specs 17–22 have merged.** The [production VP9 comparison](evidence/vp9/README.md) measured a median 30.8% time reduction with an extra 6.4–12.8 MiB sampled peak browser RSS on the reference M4. The studio now reports device support and recovers compatible live modes. Both engines offer opt-in performance diagnostics. Matched performance reports and lifecycle checks are available. Fluid supports [editable speed gradients](specs/active/21-visual-customization.md) and [calibrated vorticity confinement](evidence/vorticity/README.md).
 
-Next, review the first milestone’s release evidence and [outstanding hardware checks](#hardware-validation) before promoting numerical visualization. Numbers after 22 remain provisional.
+Next, review the first milestone’s release evidence and [outstanding hardware checks](#hardware-validation) before promoting numerical visualization. Specs 23–27 define five planned phases. Review each phase before starting the next.
 
 [Audit disposition](#audit-disposition) · [First milestone](#first-milestone) · [Later milestones](#later-milestones) · [Conditional work](#conditional-work) · [Hardware validation](#hardware-validation) · [Delivery](#delivery)
 
@@ -47,28 +47,42 @@ Specs 17–22 shipped in separate PRs. Spec 19 uses the capability decisions fro
 
 ## Later milestones
 
-Promote a phase only after reviewing the preceding results. These are proposals, with no reserved file names or implied release commitments.
+The former proposals 23–38 are now work items within Specs 23–26. The last column maps the old numbers for readers of earlier reviews. Use the linked phase numbers in new work.
 
-| Phase | Provisional spec | Source | Priority | Deliverable and condition |
+| Phase spec | Review question | Former proposals |
+| --- | --- | --- |
+| [23 · Numerical visualization and simulation depth](specs/active/23-numerical-visualization.md) | Can we explain and change the flow while preserving numerical parity? | 23–25 |
+| [24 · Portability and user experience](specs/active/24-portability-and-experience.md) | Which devices and input mappings have physical evidence? | 26–29 |
+| [25 · Creative tools and recording](specs/active/25-creative-tools.md) | Can users edit and export without losing their original clips? | 30–32 |
+| [26 · Computational research and optimization](specs/active/26-computational-research.md) | Which experiments justify a change to the production solver or backend? | 33–38 |
+| [27 · Conditional engineering improvements](specs/active/27-conditional-improvements.md) | Which measured problems still need a fix? | Conditional backlog |
+
+### Work items by phase
+
+Each row retains its original source and priority. Research may end with a measured rejection. Keep any untested capability explicitly unverified.
+
+| Spec | Work item | Source | Priority | Deliverable and condition |
 | --- | --- | --- | --- | --- |
-| Numerical visualization | 23 · Educational fields | C8 | P1 | Build on 19 and 22 to inspect pressure, velocity, curl, divergence before and after projection, convergence, passes and CPU/GPU error. Explain the math beside each view. |
-| | 24 · Rendering | C4 | P2 | Offer bloom, glow, lighting, shading, tone mapping, trails, antialiasing and higher-quality offline display independently of simulation state. |
-| | 25 · Obstacles | C5 | P1 | Draw and erase solid cells, rectangles and circles. Verify advection, diffusion, projection, boundary conditions, editing and replay. Evaluate moving solids and inlet/outlet conditions separately. |
-| Portability | 26 · Mobile | A5, B4 | P1 | Verify touch, camera, orientation, memory, battery, endurance and export on actual phones before claiming support. |
-| | 27 · Adaptive quality | C2 | P1 | Performance, balanced, quality, automatic and custom profiles. Measure sustained load with hysteresis and cooldown. Evaluate resolution, iterations, agents, tracking rate and effects. Freeze simulation-changing adjustments while recording until replay supports them. |
-| | 28 · Gestures | C7 | P2 | Calibrate pinch radius, velocity intensity, sensitivity, smoothing, confidence and two-hand mappings. Establish stable recorded identity before hand-specific colors. |
-| | 29 · Presentation | C11 | P2 | Fullscreen, collapsible controls, keyboard shortcuts, onboarding, example clips, responsive errors and an offline feasibility check. Include backgrounds, brush styles and color cycling as follow-ups to 21. |
-| Creative tools | 30 · Export formats | A3 | P1 | Probe MP4/H.264 and short animated image support. Compare quality, cancellation and memory with VP9. |
-| | 31 · Portable schema | A4 | P2 | Generate versioned JSON Schema from representable Valibot constraints. Document remaining semantic checks with valid and invalid fixtures. |
-| | 32 · Editing | C6 | P2 | Checkpoint-based seeking, timeline, trimming, speed, looping, thumbnails, local IndexedDB library, export estimates, shareable presets and stills. Require new device and memory evidence before 4K. |
-| Computational research | 33 · Chemistry synchronization | M4, B2 | P2 | Compare fences, asynchronous reads, pixel pack buffers and GPU validation while preserving the exact failing tick before presentation. |
-| | 34 · Pressure solvers | D3 | P2 | Compare multigrid, red-black Gauss–Seidel, conjugate gradient and adaptive convergence with Jacobi on divergence, stability, memory and resolution scaling. |
-| | 35 · WebGPU | A1, D7 | P3 | Require a measured WebGL2 limit and supported devices. Prototype compute and storage buffers with parity fixtures, precision policy, backend-specific hashes and WebGL2 fallback. |
-| | 36 · Native Rust | D5 | P3 | Independent reference solver and native benchmark reusing fixtures. Measure numerical error and throughput before parallelization. |
-| | 37 · Rust/WASM | D6 | P3 | After 36, evaluate typed views, SIMD and boundary costs against native Rust, TypeScript and GPU implementations. |
-| | 38 · More simulations | C9 | P3 | Evaluate smoke and buoyancy, boids, waves, Lenia or SmoothLife, cellular automata and falling sand, N-body gravity, then lattice Boltzmann. Require a budget, controls, replay contract and correctness fixtures for each. |
+| 23 | Educational fields | C8 | P1 | Build on 19 and 22 to inspect pressure, velocity, curl, divergence before and after projection, convergence, passes and CPU/GPU error. Explain the math beside each view. |
+| 23 | Rendering | C4 | P2 | Offer bloom, glow, lighting, shading, tone mapping, trails, antialiasing and higher-quality offline display independently of simulation state. |
+| 23 | Obstacles | C5 | P1 | Draw and erase solid cells, rectangles and circles. Verify advection, diffusion, projection, boundary conditions, editing and replay. Evaluate moving solids and inlet/outlet conditions separately. |
+| 24 | Mobile | A5, B4 | P1 | Verify touch, camera, orientation, memory, battery, endurance and export on actual phones before claiming support. |
+| 24 | Adaptive quality | C2 | P1 | Performance, balanced, quality, automatic and custom profiles. Measure sustained load with hysteresis and cooldown. Evaluate resolution, iterations, agents, tracking rate and effects. Freeze simulation-changing adjustments while recording until replay supports them. |
+| 24 | Gestures | C7 | P2 | Calibrate pinch radius, velocity intensity, sensitivity, smoothing, confidence and two-hand mappings. Establish stable recorded identity before hand-specific colors. |
+| 24 | Presentation | C11 | P2 | Fullscreen, collapsible controls, keyboard shortcuts, onboarding, example clips, responsive errors and an offline feasibility check. Include backgrounds, brush styles and color cycling as follow-ups to 21. |
+| 25 | Export formats | A3 | P1 | Probe MP4/H.264 and short animated image support. Compare quality, cancellation and memory with VP9. |
+| 25 | Portable schema | A4 | P2 | Generate versioned JSON Schema from representable Valibot constraints. Document remaining semantic checks with valid and invalid fixtures. |
+| 25 | Editing | C6 | P2 | Checkpoint-based seeking, timeline, trimming, speed, looping, thumbnails, local IndexedDB library, export estimates, shareable presets and stills. Require new device and memory evidence before 4K. |
+| 26 | Chemistry synchronization | M4, B2 | P2 | Compare fences, asynchronous reads, pixel pack buffers and GPU validation while preserving the exact failing tick before presentation. |
+| 26 | Pressure solvers | D3 | P2 | Compare multigrid, red-black Gauss–Seidel, conjugate gradient and adaptive convergence with Jacobi on divergence, stability, memory and resolution scaling. |
+| 26 | WebGPU | A1, D7 | P3 | Require a measured WebGL2 limit and supported devices. Prototype compute and storage buffers with parity fixtures, precision policy, backend-specific hashes and WebGL2 fallback. |
+| 26 | Native Rust | D5 | P3 | Independent reference solver and native benchmark reusing fixtures. Measure numerical error and throughput before parallelization. |
+| 26 | Rust/WASM | D6 | P3 | After the native Rust benchmark, evaluate typed views, SIMD and boundary costs against native Rust, TypeScript and GPU implementations. |
+| 26 | More simulations | C9 | P3 | Evaluate smoke and buoyancy, boids, waves, Lenia or SmoothLife, cellular automata and falling sand, N-body gravity, then lattice Boltzmann. Require a budget, controls, replay contract and correctness fixtures for each. |
 
 ## Conditional work
+
+[27 · Conditional engineering improvements](specs/active/27-conditional-improvements.md) owns these decisions. Experiments in Spec 26 supply evidence for chemistry and pressure changes. An unmet trigger keeps the item deferred.
 
 | Source | Candidate | Evidence required before promotion |
 | --- | --- | --- |
@@ -94,7 +108,8 @@ Run [Spec 16](specs/active/16-hardware-performance.md) alongside delivery. The [
 
 ## Delivery
 
-1. Merge the documentation PR first. Implement one active spec per PR. Record the parent revision and baseline before changing behavior.
-2. Add failing regression cases, implement, update affected specs and evidence, then run [local checks](../CONTRIBUTING.md#local-checks) with at most two workers. Include relevant GPU, browser, accessibility, soak, security and mutation coverage. Keep shared CI, protection and Pages settings unchanged.
-3. Review locally and run CodeRabbit CLI before publication. Address verified feedback. Record missing device evidence separately. Keep hardware timings advisory in shared CI.
-4. At the milestone review verify all six release evidence rows, versions 1–6, previous numerical tolerances, resource limits, protected recordings and updated public documentation. Distinguish experiments withheld by their release criteria from shipped controls. Review user experience, measured performance, correctness, browser gaps and new risks before promoting or renumbering the next phase.
+1. Review the five specs together in one documentation PR. Before starting Spec 23, check the [first milestone](#first-milestone) evidence for 17–22, recording versions 1–6, numerical tolerances, resource limits, protected clips and public documentation. Log unavailable physical targets separately.
+2. Default to one implementation PR per phase. Group changes into focused commits by work item. Split only when complexity prevents useful review or independent research or device dependencies would block unrelated work. Keep the phase spec, link the split PRs and identify what remains.
+3. Record the parent revision, fixtures and baseline before changing behavior. Start behavior changes with failing regression cases and research with reproducible control runs. Verify it in isolation, then check the combined phase using [local checks](../CONTRIBUTING.md#local-checks) with at most two workers. Include relevant GPU, browser, accessibility, soak, security and mutation coverage. Keep shared CI, protection and Pages settings unchanged.
+4. Update the spec, README, recording matrix and evidence with the implementation. Review locally and run CodeRabbit CLI before publication. Address verified feedback. Keep hardware timings advisory in shared CI.
+5. At each phase review, record each item's outcome (shipped, rejected with evidence, deferred or unverified), acceptance results, user experience, performance, browser gaps, risks and rollback options. Resolve failed required checks before release. Review the results with the owner before promoting the next phase. If no conditional change qualifies, record the decisions without manufacturing an implementation PR.
