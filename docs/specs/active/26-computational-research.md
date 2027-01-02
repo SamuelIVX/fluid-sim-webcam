@@ -30,7 +30,7 @@ Use shared inputs with independent reference implementations. Record units, prec
 ## Failure Modes & Edge Cases
 
 1. WHEN validation is delayed, lost or out of order, THE SYSTEM SHALL block unverified frames, retain the earliest failure and bound outstanding work.
-2. WHEN a solve stagnates, encounters a singular component or produces nonfinite values, THE SYSTEM SHALL report the failing fixture and stop within the declared iteration cap.
+2. WHEN a solve stagnates, has an incompatible right-hand side, remains singular after fixing the pressure gauge or produces nonfinite values, THE SYSTEM SHALL report the failing fixture and stop within the declared iteration cap.
 3. WHEN an adapter, feature or toolchain is unavailable, THE SYSTEM SHALL mark the run unverified and keep existing browser paths usable.
 4. WHEN trials differ in workload or measurement boundaries, THE SYSTEM SHALL report them separately and reject unsupported speedup claims.
 
@@ -38,6 +38,7 @@ Use shared inputs with independent reference implementations. Record units, prec
 
 - **R1, F1** — Inject faults on first, adjacent and final ticks, reverse completion order and lose the context. Require identical first failure to the synchronous guard, no invalid presentation or export and bounded cleanup. Compare full validation costs on a 512² active workload.
 - **R2, F2** — Run the impulse, vortex, wall and available masked fixtures at 128², 256² and 512². Report residual, divergence before and after projection, iterations, elapsed time, memory and stability. Keep the [oracle](../../../README.md#differential-oracle-contract) unchanged for the reference configuration. Publish failures and cap exits.
+- **R2, F2** — In `pressureComparison`, add different constant pressure offsets to two disconnected closed chambers. Require unchanged pressure gradients and projected velocities within the fixture tolerance. Then supply equal and opposite nonzero right-hand side sums in the two chambers. Require a compatibility failure even though the global sum is zero.
 - **R3–5, F3–4** — Exercise isolated passes, 60-tick trajectories and 10,000-tick finite-field soaks on qualifying implementations. Require the existing 0.001 isolated and 0.02 relative trajectory limits for equivalent Fluid runs. Verify same-backend repeatability, device loss, unsupported features and cleanup. Report cold and warm costs separately.
 - **R6, F2–4** — Produce a decision for every candidate family below. Each promoted prototype needs an analytic or independent fixture, deterministic replay where applicable, a finite-state soak, a measured resource budget and an accessible input path.
 
@@ -58,7 +59,7 @@ Declare a hypothesis, target device, acceptance metric, tolerances, sample count
 
 Retain the current guarded chemistry path as the control. Label inspection-only and unguarded runs as diagnostic bounds. Tag each outstanding validation by generation and tick. Commit in order and discard invalid descendants.
 
-Use consistent boundary stencils and a documented pressure gauge per connected component. Compare residual and actual divergence separately. Measure how many sweeps or cycles achieve a fixed target and what accuracy fits a fixed time budget. Report setup and coarse-grid costs. Pass chemistry and pressure recommendations to [Spec 27](27-conditional-improvements.md).
+Use consistent boundary stencils. Each closed fluid component admits an arbitrary constant pressure offset. Handle this expected nullspace with a documented gauge per component, such as zero mean pressure. Check right-hand side compatibility on each component before fixing the gauge. Compare residual and actual divergence separately. Measure how many sweeps or cycles achieve a fixed target and what accuracy fits a fixed time budget. Report setup and coarse-grid costs. Pass chemistry and pressure recommendations to [Spec 27](27-conditional-improvements.md).
 
 ### Backend experiments
 

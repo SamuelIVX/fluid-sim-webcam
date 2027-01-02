@@ -37,6 +37,7 @@ Preserve the 60 Hz step, two projections, confinement order and independent CPU 
 
 - **R1–2, F1** — Match the [reference fixtures](../../../README.md#differential-oracle-contract), including the 40-sweep impulse reduction, isolated error ≤0.001 and 60-tick relative velocity error ≤0.02. Test opposite rotations, zero ranges, mismatched settings and injected NaN.
 - **R3, F2** — Test thin walls, confinement beside solids, nonzero diffusion in isolated solver fixtures, corners, sealed pockets, full and erased grids on both backends. With dye on one side and backtraces longer than a cell, require zero dye in the other chamber for 120 ticks. Check zero normal face flux and masked stencils against hand-computed values within 0.001.
+- **R3, F2** — In `sealedTank`, place unit dye diagonally across a 2×2 stencil from a clean cell and make both intervening cells solid. Backtrace from the clean cell center 0.25 cell along each axis toward the dye. On CPU and GPU, require zero transfer even though the endpoint stays in the clean cell. Repeat without solids and require 1/16 dye before decay within 0.001.
 - **R4, F3** — Check that each effect changes a suitable image, preserves field hashes and resets history on discontinuities. Compare equal-size live and offline images with identical settings. Measure completed frames and allocations for default, individual and combined effects.
 - **R5, F3–4** — Match same-grid live and replay hashes. Verify geometry at 1×, 2× and 4×, same-tick edits, mode re-entry, malformed masks, exact budget boundaries, context loss and disposal.
 
@@ -55,7 +56,7 @@ Capture on demand before ping-pong buffers are reused. Compare CPU and GPU in a 
 
 ### Edit a mask
 
-Separate painting solids from injecting dye. Rasterize normalized geometry at cell centers with the same documented edge rule in live and offline runs. Copy scalar and tangential ghost values and reflect normal velocity. Clip backtraces at the first blocked face and exclude blocked interpolation samples. Zero covered cells and clear affected scratch. Compare pressure gradients in disconnected regions to avoid arbitrary offsets.
+Separate painting solids from injecting dye. Rasterize normalized geometry at cell centers with the same documented edge rule in live and offline runs. Copy scalar and tangential ghost values and reflect normal velocity. Clip backtraces at the first blocked face. Within the bilinear stencil, include only fluid samples reachable from the cell containing the clipped endpoint through open, shared faces. A diagonal sample needs at least one open two-face path. Renormalize the surviving weights. Zero covered cells and clear affected scratch. Compare pressure gradients in disconnected regions to avoid arbitrary offsets.
 
 Define bounded initial geometry and ordered events in Spec 13 before enabling saves. Document resize and mode resets in the version matrix. Preserve old version selection for clips without new data.
 
