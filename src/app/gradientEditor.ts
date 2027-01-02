@@ -100,7 +100,11 @@ export function gradientEditor(panel: HTMLFieldSetElement, commit: () => void) {
         picker.value = hex.value = toHex(saved.rgb);
       }
       for (const input of [pos, hex, picker]) {
-        input.oninput = () => edit(input, false);
+        input.oninput = () => {
+          // Even an incomplete draft supersedes a file that is still loading.
+          importId++;
+          edit(input, false);
+        };
         input.onchange = () => edit(input, true);
       }
       remove.onclick = () => {

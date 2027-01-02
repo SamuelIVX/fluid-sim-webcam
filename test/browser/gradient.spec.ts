@@ -1,11 +1,11 @@
 // Exercise the built studio without a camera or a live animation clock.
 
 import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { palette, palettes, writePreset } from "../../src/app/gradient";
 import { deserialize } from "../../src/record/serialize";
 
-test.beforeEach(async ({ page }) => {
+async function openEditor(page: Page) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./gpu.html");
   await expect(page.locator("#pause")).toHaveText("Resume");
@@ -13,9 +13,10 @@ test.beforeEach(async ({ page }) => {
   await page.keyboard.press("g");
   await expect(page.locator("#gradient")).toBeVisible();
   await expect(page.locator("#palette")).toHaveValue("Aurora");
-});
+}
 for (const zoom of [1, 2]) {
   test(`paletteKeyboard at 320 CSS pixels, zoom ${zoom}`, async ({ page }) => {
+    await openEditor(page);
     await page.setViewportSize({ width: 320 * zoom, height: 700 });
     await page.evaluate((z) => {
       document.body.style.zoom = String(z);
@@ -76,8 +77,44 @@ for (const zoom of [1, 2]) {
 test("presetAtomicity keeps invalid files local and preserves paused pixels", async ({
   page,
 }) => {
-  const canvas = page.locator("canvas").first();
-  const before = await canvas.screenshot();
+  // Keep the paused frame readable after compositing, only in this test.
+  await page.addInitScript(() => {
+    const proto = HTMLCanvasElement.prototype;
+    proto.getContext = new Proxy(proto.getContext, {
+      apply(target, canvas, args) {
+        if (args[0] === "webgl2")
+          args[1] = { ...args[1], preserveDrawingBuffer: true };
+        return Reflect.apply(target, canvas, args);
+      },
+    });
+  });
+  await openEditor(page);
+  // Compare the full drawing buffer, independent of CSS size, corners and scroll.
+  const unchanged = await page
+    .locator("figure canvas")
+    .evaluateHandle((canvas: HTMLCanvasElement) => {
+      const gl = canvas.getContext("webgl2");
+      if (!gl) throw new Error("Missing WebGL2");
+      const pixels = () => {
+        const { drawingBufferWidth: w, drawingBufferHeight: h } = gl;
+        const data = new Uint8Array(w * h * 4);
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, data);
+        if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR)
+          throw new Error("Cannot read paused frame");
+        return data;
+      };
+      const before = pixels();
+      if (!before.some((v, i) => i % 4 !== 3 && v > 0))
+        throw new Error("Expected visible ink");
+      return () => {
+        const after = pixels();
+        return (
+          before.length === after.length &&
+          before.every((v, i) => v === after[i])
+        );
+      };
+    });
   const requests: string[] = [];
   page.on("request", (r) => requests.push(r.url()));
   const json = writePreset(palette("Ocean"));
@@ -106,12 +143,14 @@ test("presetAtomicity keeps invalid files local and preserves paused pixels", as
   await page.locator("#reset-stops").press("Enter");
   await expect(page.locator("#palette")).toHaveValue("Aurora");
   await expect(page.getByLabel("Hex color of stop 2")).toHaveValue("#39EDB0");
-  expect(await canvas.screenshot()).toEqual(before);
+  await page.setViewportSize({ width: 960, height: 620 });
+  expect(await unchanged.evaluate((check) => check())).toBe(true);
 });
 
 test("gradientReplay captures initial ink, mode entry and only committed edits", async ({
   page,
 }) => {
+  await openEditor(page);
   await page.locator("#session > summary").click();
   await page.locator("#record").click();
   const mode = page.locator("#simulation");
@@ -147,6 +186,7 @@ test("gradientReplay captures initial ink, mode entry and only committed edits",
 test("preset imports ignore stale completions and intervening edits", async ({
   page,
 }) => {
+  await openEditor(page);
   await page.evaluate(() => {
     const pending = new Map<string, () => void>();
     File.prototype.text = function () {
@@ -183,4 +223,11 @@ test("preset imports ignore stale completions and intervening edits", async ({
   await hex.press("Tab");
   await finish(last);
   await expect(hex).toHaveValue("#112233");
+  for (const draft of ["#112", "#112244"]) {
+    await load(first);
+    await hex.fill(draft);
+    await finish(first);
+    await expect(hex).toHaveValue(draft);
+    await expect(hex).toBeFocused();
+  }
 });
