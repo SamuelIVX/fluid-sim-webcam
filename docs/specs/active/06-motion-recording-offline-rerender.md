@@ -76,15 +76,17 @@ A diagnostics envelope contains `revision` (string), `device` (object with optio
 | 2 | grayscott | `du` and `dv` 0–0.25, `feed` and `kill` 0–0.1, `radiusFrac` 0.002–0.08 |
 | 3 | physarum | integer `count` 1–2000000, `sensorAngle` and `turnAngle` 0–180, `distance` 0–64, `stepSize` 0–8, `deposit` 0–2, `diffuse` and `decay` 0–1 |
 | 4 | lsystem | `minAngle` and `maxAngle` 0–90, `minSpread` and `maxSpread` 0–1, integer `minDepth` 1–8 and `maxDepth` 1–9. Each minimum must be strictly below its maximum. |
+| 5 | fluid | Same parameters as v1 with a [gradient](21-visual-customization.md) for `colorScheme`. Store `{kind: "gradient", stops: [{position, rgb}, …]}` with 2–8 strictly increasing positions from 0 through 1 and three finite channels in [0, 1]. |
 
-Use the **highest minimum version** among the initial mode and committed mode events. Reject both higher and lower declarations, including future versions. The [versionMatrix test](../../../test/record/serialize.test.ts) builds one valid single-mode clip per row from its defaults, then rejects each with any other declared version. Additional examples with valid mode defaults and ordered events follow.
+Use the **highest minimum version** among initial settings, mode entries and committed setting changes. A gradient requires v5 even after a return to fixed color. Coalesce pending gradient edits before the next tick and save the stops independently of the palette catalog. Reject both higher and lower declarations, including future versions. The [versionMatrix test](../../../test/record/serialize.test.ts) builds one valid single-mode clip per row from its defaults, then rejects each with any other declared version. Additional examples with valid mode defaults and ordered events follow.
 
 | Recorded modes | Valid version | Invalid variation |
 | --- | --- | --- |
-| Fluid only | 1 | `iters` = 0 |
+| Fluid with legacy ink | 1 | `iters` = 0 |
 | Fluid → Gray–Scott | 2 | `feed` = 0.2 |
 | Physarum → fluid | 3 | `count` = 1.5 |
 | L-system → Physarum | 4 | Equal depth endpoints |
+| Gradient → fixed | 5 | Duplicate stop positions |
 
 Every event contains `kind`, `tick` in [0, totalTicks), strictly increasing `sequence` and `tSec` between 0 and (tick + 1) / tickRate. Ticks never decrease. A `mode` event carries a new mode, seed and complete parameters. A `setting` carries a key and value valid for the active mode. A `control` carries booleans `active` and `strokeStart`, `gridPos` and `gridVel` with x/y components, and optionally 21 x/y/z landmarks. An inactive control has zero velocity, no landmarks and no stroke start. Apply edits before controls at the same tick, preserving each group's order.
 

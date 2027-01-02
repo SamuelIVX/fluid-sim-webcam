@@ -1,5 +1,6 @@
 // A mode owns its resources from init through dispose, including partial initialization.
 
+import type { Gradient } from "../app/gradient";
 import type { GridConfig } from "../gpu/GpuFluidSolver";
 import type { Fbo } from "../gpu/gl";
 import type { ControlSample } from "../tracking/InputPipeline";
@@ -16,7 +17,7 @@ export interface SimParamSpec {
   units: "fraction" | "cells" | "scalar";
 }
 export type SimParams = Readonly<
-  Record<string, number | string | readonly number[]>
+  Record<string, number | string | readonly number[] | Gradient>
 >;
 export interface SimInput {
   controls: readonly ControlSample[];

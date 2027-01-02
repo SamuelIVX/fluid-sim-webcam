@@ -24,6 +24,18 @@ export class Recorder {
   private current?: MotionRecording;
   private pending: MotionEvent[] = [];
   private gap = false;
+  private gradient?: Parameters["colorScheme"];
+  // Only the last editor value before a control or mode boundary affects the tick.
+  private flushGradient() {
+    if (!this.gradient) return;
+    this.stage({
+      ...this.time(),
+      kind: "setting",
+      key: "colorScheme",
+      value: this.gradient,
+    });
+    this.gradient = undefined;
+  }
   private bytes = 0;
   limit?: string;
   get active() {
@@ -38,6 +50,7 @@ export class Recorder {
       events: [],
     };
     this.pending = [];
+    this.gradient = undefined;
     this.gap = false;
     this.limit = undefined;
     // Reserve the widest final tick count. All supported versions have one digit.
@@ -71,6 +84,14 @@ export class Recorder {
     key: K,
     value: K extends keyof Parameters ? Parameters[K] : number,
   ) {
+    if (key === "colorScheme") {
+      if (!this.current) throw new Error("Start recording first");
+      this.gradient =
+        typeof value === "object" && !Array.isArray(value)
+          ? structuredClone(value as Parameters["colorScheme"])
+          : undefined;
+      if (this.gradient) return;
+    }
     this.stage({
       ...this.time(),
       kind: "setting",
@@ -79,6 +100,7 @@ export class Recorder {
     });
   }
   mode(mode: string, seed: number, params: ModeParameters) {
+    this.flushGradient();
     this.stage({
       ...this.time(),
       kind: "mode",
@@ -91,6 +113,7 @@ export class Recorder {
     this.gap = true;
   }
   private resume() {
+    this.flushGradient();
     if (!this.gap) return;
     this.gap = false;
     this.stage({
@@ -123,6 +146,7 @@ export class Recorder {
   stop() {
     const r = this.current;
     this.current = undefined;
+    this.gradient = undefined;
     this.pending = [];
     if (!r?.totalTicks) return;
     r.schemaVersion = recordingVersion(r);

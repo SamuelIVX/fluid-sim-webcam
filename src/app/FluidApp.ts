@@ -1,5 +1,6 @@
 // Translate browser time to executed simulation ticks. Rendering never drains input.
 
+import * as v from "valibot";
 import { LiveClock } from "../common/LiveClock";
 import { parity } from "../common/params";
 import { checkPlant, plantDefaults } from "../lsystem/pose";
@@ -15,6 +16,7 @@ import { swarmDefaults } from "../sim/modes/swarm";
 import type { GridConfig } from "../sim/Simulation";
 import { type ControlSample, InputPipeline } from "../tracking/InputPipeline";
 import type { HandFrame } from "../tracking/types";
+import { gradientSchema } from "./gradient";
 import type { ModeHost } from "./ModeHost";
 import type { Metrics } from "./performance";
 import type { SplatConfig } from "./SplatController";
@@ -115,6 +117,10 @@ export class FluidApp {
     this.update({
       ...this.params,
       ...config,
+      colorScheme:
+        typeof config.colorScheme === "object"
+          ? v.parse(gradientSchema, config.colorScheme)
+          : config.colorScheme,
       fixedColor: [...config.fixedColor],
       decay,
     });

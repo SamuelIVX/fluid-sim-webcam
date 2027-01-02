@@ -23,7 +23,7 @@
         <div>
           <small>Interactive simulations</small>
           <h1 id="title">Ink studio</h1>
-          <p id="guide">Drag to paint with a mouse, pen or touch. Faster strokes make brighter ink.</p>
+          <p id="guide">Drag to paint with a mouse, pen or touch. Choose an ink style below.</p>
           <div class="controls">
             <button type="button" id="pause">Pause</button>
             <button type="button" id="step">Step</button>
@@ -40,9 +40,36 @@
           </div>
           <div class="paint" id="ink">
             <label for="scheme">Ink</label>
-            <select id="scheme"><option value="speed">Speed gradient</option><option value="fixed">Fixed color</option></select>
+            <select id="scheme"><option value="speed">Speed gradient</option><option value="fixed">Fixed color</option><option value="gradient">Gradient</option></select>
             <input type="color" id="color" value="#ff1f52" aria-label="Fixed ink color">
           </div>
+          <fieldset id="gradient" hidden>
+            <legend>Speed palette</legend>
+            <label for="palette">Preset</label>
+            <select id="palette"><option value="" disabled>Imported</option></select>
+            <div id="ramp" aria-hidden="true"></div>
+            <div class="controls"><small>Slow · 0</small><small>Fast · 1</small></div>
+            <p>Set each stop from 0 to 1. Only new ink changes.</p>
+            <div id="stops"></div>
+            <template id="stop">
+              <div class="stop">
+                <label>Position<input type="number" min="0" max="1" step="any" inputmode="decimal" required></label>
+                <label>Hex<input type="text" autocomplete="off" required></label>
+                <input type="color">
+                <button type="button" title="Remove stop">×</button>
+              </div>
+            </template>
+            <p id="gradient-status" role="status"></p>
+            <div class="controls">
+              <button type="button" id="add-stop">Add stop</button>
+              <button type="button" id="reset-stops">Reset</button>
+            </div>
+            <div class="controls">
+              <button type="button" id="import-preset">Import preset</button>
+              <input type="file" accept=".json,application/json" id="preset-file" hidden>
+              <button type="button" id="export-preset">Export preset</button>
+            </div>
+          </fieldset>
           <div class="paint" id="parameters"></div>
           <div class="tracking">
             <strong>Hand drawing</strong>

@@ -1,6 +1,7 @@
 // Only versioned control data crosses the file boundary. No opaque fields or camera data.
 
 import * as v from "valibot";
+import { gradientSchema } from "../app/gradient";
 import { centerCount } from "../app/SplatController";
 import { checkPlant } from "../lsystem/pose";
 import { checkChemistry } from "../sim/modes/chemistry";
@@ -36,7 +37,7 @@ const fields = {
   forceGain: positive,
   radiusFrac: v.pipe(unit, v.gtValue(0)),
   maxDelta: positive,
-  colorScheme: v.picklist(["fixed", "speed"]),
+  colorScheme: v.union([v.picklist(["fixed", "speed"]), gradientSchema]),
   fixedColor: v.strictTuple([unit, unit, unit]),
 };
 const parameters = v.strictObject(fields);
@@ -108,7 +109,7 @@ const event = v.variant("kind", [
   }),
 ]);
 const schema = v.strictObject({
-  schemaVersion: v.picklist([1, 2, 3, 4]),
+  schemaVersion: v.picklist([1, 2, 3, 4, 5]),
   tickRate: v.literal(tickRate),
   captureFps: positive,
   liveGridN: axis,
@@ -147,7 +148,22 @@ export function includesMode(
     r.mode === id || r.events.some((e) => e.kind === "mode" && e.mode === id)
   );
 }
-export function recordingVersion(r: Pick<MotionRecording, "mode" | "events">) {
+export function recordingVersion(
+  r: Pick<MotionRecording, "mode" | "params" | "events">,
+) {
+  const gradient = (p: ModeParameters) =>
+    "colorScheme" in p && typeof p.colorScheme === "object";
+  if (
+    gradient(r.params) ||
+    r.events.some((e) =>
+      e.kind === "mode"
+        ? gradient(e.params)
+        : e.kind === "setting" &&
+          e.key === "colorScheme" &&
+          typeof e.value === "object",
+    )
+  )
+    return 5;
   if (includesMode(r, "lsystem")) return 4;
   return includesMode(r, "physarum") ? 3 : includesMode(r, "grayscott") ? 2 : 1;
 }
@@ -180,7 +196,7 @@ function check<T extends v.GenericSchema>(
 export function validated(input: unknown, supports = supported) {
   const r = check(schema, input, "recording");
   if (r.schemaVersion !== recordingVersion(r))
-    throw new Error("schemaVersion does not match recording modes");
+    throw new Error("schemaVersion does not match recording modes or features");
   let previous = -1,
     sequence = -1;
   let params = r.params;

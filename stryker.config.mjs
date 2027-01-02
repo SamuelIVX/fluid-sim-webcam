@@ -5,6 +5,8 @@ export default {
     "!src/main.ts",
     // Browser coverage for the disclosure, graph and native JSON download.
     "!src/app/performancePanel.ts",
+    // Native color and file controls are exercised by gradient.spec.ts.
+    "!src/app/gradientEditor.ts",
     "!src/app/download.ts",
     // Browser tests exercise the camera panel and the native detector in its worker.
     "!src/trackingPanel.ts",

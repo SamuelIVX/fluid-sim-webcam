@@ -27,6 +27,19 @@ for (const format of ["png", "webm"] as const) {
       expect(Math.abs(result.frames[k] - k / 60)).toBeLessThanOrEqual(0.001);
   });
 }
+test("gradientReplay preserves live fields and export pixels when the catalog changes", async ({
+  page,
+}) => {
+  await page.goto("./");
+  const { live, replays, frames } = await page.evaluate(async () =>
+    (await import("./replay.ts" as string)).compareReplay(true),
+  );
+  expect(live).toHaveLength(5);
+  expect(new Set(live).size).toBeGreaterThan(2);
+  expect(replays).toEqual([live, live]);
+  expect(new Set(frames[0]).size).toBeGreaterThan(2);
+  expect(frames[1]).toEqual(frames[0]);
+});
 test("sameBackendReplay preserves every field hash across a pause and delayed replay", async ({
   page,
 }) => {

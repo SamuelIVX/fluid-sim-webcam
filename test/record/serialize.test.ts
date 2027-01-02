@@ -1,5 +1,7 @@
 // Check file boundaries separately from any WebGL or encoder work.
+
 import { expect, test } from "vitest";
+import { palette } from "../../src/app/gradient";
 import { plantDefaults } from "../../src/lsystem/pose";
 import { diagnostics } from "../../src/record/diagnostics";
 import { Recorder } from "../../src/record/Recorder";
@@ -227,4 +229,101 @@ test("reject malformed recordings and invalid initial parameters", () => {
       params: { ...plantDefaults, minAngle: 60, maxAngle: 30 },
     }),
   ).toThrow("minAngle");
+});
+
+test("gradientReplay requires v5 at initialization, mode entry or a committed change", () => {
+  const colorScheme = palette("Ocean");
+  const fluid = { ...params, colorScheme };
+  for (const source of ["initial", "mode", "setting"]) {
+    const rec = new Recorder();
+    rec.start({ ...clip(), params: source === "initial" ? fluid : params });
+    if (source === "mode") {
+      rec.mode("lsystem", 0, plantDefaults);
+      rec.mode("fluid", 1, fluid);
+    }
+    if (source === "setting") rec.change("colorScheme", colorScheme);
+    rec.complete();
+    rec.change("colorScheme", "fixed");
+    rec.complete();
+    const r = validated(rec.stop());
+    expect(r.schemaVersion).toBe(5);
+    expect(deserialize(serialize(r))).toEqual(r);
+    for (const schemaVersion of [1, 2, 3, 4, 6])
+      expect(() => validated({ ...r, schemaVersion })).toThrow("schemaVersion");
+  }
+  const change = {
+    kind: "setting",
+    tick: 0,
+    tSec: 0,
+    sequence: 0,
+    key: "colorScheme",
+    value: colorScheme,
+  };
+  const r = { ...clip(), schemaVersion: 5, events: [change] };
+  expect(() =>
+    validated({ ...r, mode: "grayscott", params: chemicalDefaults }),
+  ).toThrow("events[0]");
+  for (const value of [
+    { ...colorScheme, name: "Ocean" },
+    { ...colorScheme, kind: "x" },
+    { kind: "gradient", stops: [] },
+  ])
+    expect(() => validated({ ...r, events: [{ ...change, value }] })).toThrow(
+      "events[0]",
+    );
+});
+
+test("gradient staging respects control, mode and complete tick boundaries", () => {
+  const rec = new Recorder();
+  const g = palette("Lava");
+  expect(() => rec.change("colorScheme", g)).toThrow("Start");
+  rec.start(clip());
+  rec.change("colorScheme", g);
+  rec.ingest(point);
+  rec.change("colorScheme", g);
+  rec.mode("grayscott", 0, chemicalDefaults);
+  rec.complete();
+  expect(validated(rec.stop()).events.map((e) => e.kind)).toEqual([
+    "setting",
+    "control",
+    "setting",
+    "mode",
+  ]);
+  rec.start(clip());
+  rec.change("colorScheme", g);
+  rec.change("colorScheme", "speed");
+  rec.change("fixedColor", [0.1, 0.2, 0.3]);
+  rec.complete();
+  rec.change("colorScheme", g);
+  const legacy = validated(rec.stop());
+  expect(legacy.schemaVersion).toBe(1);
+  expect(legacy.events).toMatchObject([
+    { key: "colorScheme", value: "speed" },
+    { key: "fixedColor", value: [0.1, 0.2, 0.3] },
+  ]);
+  rec.start(clip());
+  rec.complete();
+  expect(validated(rec.stop()).events).toEqual([]);
+});
+test("dense gradient edits stop at the last complete tick within the byte allowance", () => {
+  const rec = new Recorder();
+  rec.start(clip());
+  const g = palette("Emerald");
+  g.stops = Array.from({ length: 8 }, (_, i) => ({
+    position: i / 7,
+    rgb: fromColor(i),
+  }));
+  function fromColor(i: number): [number, number, number] {
+    return [(i + 1) / 11, (i + 1) / 13, (i + 1) / 17];
+  }
+  for (let i = 0; i < 36000 && !rec.limit; i++) {
+    rec.change("colorScheme", g);
+    rec.complete();
+  }
+  expect(rec.limit).toContain("bytes");
+  const saved = rec.stop();
+  expect(saved?.events.length).toEqual(saved?.totalTicks);
+  expect(Buffer.byteLength(JSON.stringify(saved))).toBeLessThanOrEqual(
+    16 * 1024 * 1024 - 4096,
+  );
 });
