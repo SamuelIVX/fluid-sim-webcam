@@ -33,7 +33,11 @@ test.runIf(process.env.CPU_SOAK === "1")(
   "cpuSoak",
   () => {
     const g = makeGrid(64);
-    const params = { ...parity, decay: 0.98 };
+    const params = {
+      ...parity,
+      decay: 0.98,
+      vorticityStrength: Number(process.env.STRENGTH ?? 0),
+    };
     console.log("64² float32", params);
     const corners = [
       g.index(1, 1),

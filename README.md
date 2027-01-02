@@ -4,6 +4,8 @@
 
 Choose **Gradient** under **Ink** to map slow and fast strokes to different colors. Start with one of seven presets, then adjust two to eight stops with the color picker or a hex value. Existing dye keeps its color. **Export preset** saves just the stops and format version. **Import preset** reads a local JSON file up to 4 KiB. **Reset** restores the selected preset or Aurora after an import.
 
+In WebGL2 Fluid, raise **Vorticity** to keep swirls spinning longer. Start at 0.25 for a subtle effect or try 2 for stronger curls. Zero restores the original solver. The [calibration report](docs/evidence/vorticity/README.md) covers the six settings, their memory cost and measured accuracy.
+
 [Explore the benchmark report](docs/evidence/README.md) for CPU and GPU timings, four views of a single fluid tick and a [2048² replay](docs/evidence/replay.webm).
 
 Choose **Gray–Scott** under **Mode** to grow patterns from a central patch. Draw to seed new regions, then lift your finger and watch them spread. **Coral** and **Cells** change Feed and Kill while preserving your diffusion rates and brush radius. Switching modes clears the grid.
@@ -28,7 +30,7 @@ Open **Record & replay** in Ink studio. **Record** clears the tank and starts a 
 
 Record up to **10 minutes** or **60,000 events**. Dense hand input may reach the size limit sooner. Files can be up to **16 MiB**, with 4 KiB reserved in the compact motion budget for diagnostics. Capture keeps the last complete tick at the limit. If an older file exceeds these limits, opening it leaves the current clip intact. See the [format and limits](docs/specs/active/06-motion-recording-offline-rerender.md#recording-limits).
 
-Fluid recordings using only Speed gradient or Fixed color keep the version 1 JSON format. Gray–Scott requires version 2, Physarum requires version 3 and L-system requires version 4. Custom gradients require version 5 and store the actual colors and positions. Recordings use the highest version needed by any mode or setting in the clip. When replaying at a larger grid size, sensor reach and step size scale with the grid. The agent count stays fixed.
+Fluid recordings with Vorticity off and only Speed gradient or Fixed color keep the version 1 JSON format. Gray–Scott requires version 2, Physarum requires version 3 and L-system requires version 4. Custom gradients require version 5 and store the actual colors and positions. Positive vorticity requires version 6 even after a return to zero. During replay the effective strength scales with the simulation grid. Changing output dimensions alone leaves the force unchanged. Recordings use the highest version needed by any mode or setting in the clip. When replaying at a larger grid size, sensor reach and step size scale with the grid. The agent count stays fixed.
 
 Keep the original settings to reproduce a run on the same device. A larger simulation grid or more pressure sweeps can change the flow. Output size controls the image dimensions independently. Timing stays at 60 ticks per second, even if rendering takes longer.
 
@@ -115,7 +117,7 @@ Spec 15 covers PR scanning, independent detector checksums and corner parity. Sp
 | v1.1 | 07 | Optional mode interface verified with a fixture |
 | v1.2–1.4 | 08–10 | Optional chemical, trail and branching simulations |
 
-The [roadmap](docs/ROADMAP.md) tracks the audit findings, hardware gaps and conditions for revisiting deferred work. Spec 22 will evaluate optional vorticity confinement against numerical and performance budgets. Shader caching, pressure solver changes and registry restructuring still require evidence. Native Rust and WASM remain exploratory. The application stays local-first.
+The [roadmap](docs/ROADMAP.md) tracks the audit findings, hardware gaps and conditions for revisiting deferred work. Shader caching, pressure solver changes and registry restructuring still require evidence. Native Rust and WASM remain exploratory. The application stays local-first.
 
 ## Repository onboarding
 
@@ -156,13 +158,13 @@ Laptop configuration checked locally. Desktop details are provisional. Verify th
 | Live metrics | 19 | 20 | Bounded local aggregates independent of recorded inputs |
 | [Performance comparisons](CONTRIBUTING.md#compare-performance-evidence) | 20 | 21–22 | Matched workloads, explicit identities and resource lifetimes |
 | Gradient brush | 21 | 22 | New dye only and version 5 feature detection |
-| Confinement (planned) | 22 | Future field views | Optional pre-projection force and version 6 playback |
+| [Vorticity confinement](docs/evidence/vorticity/README.md) | 22 | Future field views | Optional pre-projection force and version 6 playback |
 
 ## Differential Oracle Contract
 
-Compare 01 CPU and 02 WebGL2 using identical inputs. Fix N=128, dt=1/60 s, Jacobi 30 per solve, zero viscosity and dye diffusion, dye decay 0.995 and zero initial state. Refuse mismatched settings. CPU fields store float32 after Number arithmetic. GPU textures may round to half precision. Thresholds are acceptance targets.
+Compare 01 CPU and 02 WebGL2 using identical inputs. Fix N=128, dt=1/60 s, Jacobi 30 per solve, zero viscosity and dye diffusion, dye decay 0.995, confinement off unless explicitly tested and zero initial state. Refuse mismatched settings. CPU fields store float32 after Number arithmetic. GPU textures may round to half precision. Thresholds are acceptance targets.
 
-1. Add velocity impulses, diffuse, project, self-advect, project again. Add dye, diffuse, advect with final velocity and decay once. Use cells/s. Backtrace dt·v cells or dt·v/N in UV. Reflect the normal component at solid walls and copy tangential and scalar values.
+1. Add velocity impulses, diffuse, project, self-advect, apply optional confinement and project again. Add dye, diffuse, advect with final velocity and decay once. Use cells/s. Backtrace dt·v cells or dt·v/N in UV. Reflect the normal component at solid walls and copy tangential and scalar values.
 2. With unit cell spacing compute D=(uR−uL+vT−vB)/2. Start pressure at zero for each projection. Update p=(pL+pR+pB+pT−D)/4 with copied scalar edges. Subtract ((pR−pL)/2,(pT−pB)/2) from velocity. Recompute D from the result. For the separate 40-sweep residual test start at rest and set u at one central cell to 0.0025 cells/s. Report peak absolute D before and after. The expected change from 0.00125 to about 0.000757 is a reduction of roughly 39.5%. This small impulse checks the sign and scale. Run the 01 stress fixture separately.
 3. For isolated advection translate an interior dye pulse one cell and half a cell using constant 60 and 30 cells/s horizontal flow. For isolated divergence use a central unit horizontal impulse. Require maximum absolute interior error ≤0.001 against the CPU for each pass. At each corner start with velocity (4, −2) and scalar 8. The wall reflections (−4, −2) and (4, 2) average to (0, 0) at the diagonal ghost cell. Scalar stays 8. Backtracing half a cell outward on both axes gives four equal weights and velocity (1, −0.5). Crossing only x gives (0, −2), only y gives (4, 0). Check CPU and both GPU precisions against these values and each other within 0.001.
 4. For the 60-tick trajectory add (1,0.5) cells/s and unit scalar dye at zero-based interior (32+k,64) on ticks k=0…29, then coast. Divide the sum of Euclidean velocity error magnitudes by max(1e−12, sum of CPU velocity magnitudes) across interior cells. Require ≤0.02. Reject nonfinite fields. Report the first failing stage.

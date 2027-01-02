@@ -78,7 +78,7 @@ test("fluidBaseline retains the opening swirl and converts each sample exactly o
   expect(solver.dispose).toHaveBeenCalledOnce();
   expect(() => mode.render(null)).toThrow("stopped");
 });
-test("parameterRouting applies both declared sliders to the next recorded tick", () => {
+test("parameterRouting applies the declared sliders to the next recorded tick", () => {
   const { host, app, solver } = setup();
   expect(host.mode.paramSpec).toEqual([
     {
@@ -99,6 +99,15 @@ test("parameterRouting applies both declared sliders to the next recorded tick",
       step: 0.001,
       default: 0.995,
     },
+    {
+      key: "vorticityStrength",
+      label: "Vorticity",
+      min: 0,
+      max: 4,
+      step: 0.25,
+      default: 0,
+      units: "scalar",
+    },
   ]);
   app.record(768, 768, 30);
   app.frame(0);
@@ -111,7 +120,12 @@ test("parameterRouting applies both declared sliders to the next recorded tick",
     app.parameter(p.key, p.max);
   }
   app.frame(34);
-  expect(app.settings).toEqual({ ...defaults, radiusFrac: 0.04, decay: 1 });
+  expect(app.settings).toEqual({
+    ...defaults,
+    radiusFrac: 0.04,
+    decay: 1,
+    vorticityStrength: 4,
+  });
   expect(solver.step.mock.calls.map((c) => c[2].decay)).toEqual([0.995, 1]);
   const saved = validated(app.recorder.stop());
   expect(saved.seed).toBe(13);
@@ -120,7 +134,16 @@ test("parameterRouting applies both declared sliders to the next recorded tick",
     { tick: 1, key: "radiusFrac", value: 0.04 },
     { tick: 1, key: "decay", value: 0.98 },
     { tick: 1, key: "decay", value: 1 },
+    { tick: 1, key: "vorticityStrength", value: 4 },
   ]);
+});
+test("brush updates cannot bypass the vorticity control", () => {
+  const { app } = setup();
+  expect(app.settings).not.toHaveProperty("vorticityStrength");
+  app.parameter("vorticityStrength", 2);
+  const settings = { ...defaults, vorticityStrength: 3 };
+  app.configure(settings, defaults.decay);
+  expect(app.settings).toMatchObject({ vorticityStrength: 2 });
 });
 test("resizeMode replaces buffers in place and resets grid-space stroke history", () => {
   const { app, host, solver } = setup();

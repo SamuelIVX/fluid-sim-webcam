@@ -5,6 +5,8 @@ import type { SolverParams } from "../common/params";
 import { type Fbo, type GL, Resources, read } from "./gl";
 import { program } from "./programs";
 import advect from "./shaders/advect.glsl?raw";
+import confinement from "./shaders/confinement.glsl?raw";
+import curlShader from "./shaders/curl.glsl?raw";
 import diffuse from "./shaders/diffuse.glsl?raw";
 import display from "./shaders/display.glsl?raw";
 import divergence from "./shaders/divergence.glsl?raw";
@@ -72,8 +74,13 @@ function allocate(gl: GL, n: number, warn: () => void) {
       splat: program(pool, "splat", splat),
     };
     probeSampling(gl, draws.advect);
-    const fixed: Partial<Record<Field, Fbo>> = {};
+    const fixed: Partial<Record<Field | "preciseVelocity", Fbo>> = {};
     return {
+      curl: undefined as Fbo | undefined,
+      standard: velocity,
+      precise: undefined as typeof velocity | undefined,
+      curlDraw: undefined as ReturnType<typeof program> | undefined,
+      forceDraw: undefined as ReturnType<typeof program> | undefined,
       fixed,
       pool,
       velocity,
@@ -188,8 +195,9 @@ export class GpuFluidSolver {
       pair = state[field],
       gl = this.gl;
     // Freeze the right-hand side in a third texture only when diffusion is active.
-    state.fixed[field] ??= state.pool.target(pair.read.size, pair.read.format);
-    const fixed = state.fixed[field];
+    const key = pair === state.precise ? "preciseVelocity" : field;
+    state.fixed[key] ??= state.pool.target(pair.read.size, pair.read.format);
+    const fixed = state.fixed[key];
     gl.bindFramebuffer(gl.FRAMEBUFFER, pair.read.buffer);
     gl.bindTexture(gl.TEXTURE_2D, fixed.texture);
     gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, fixed.size, fixed.size);
@@ -209,9 +217,47 @@ export class GpuFluidSolver {
       dt,
       decay,
       vectorField: field === "velocity",
+      fullPrecision: pair === state.precise,
     });
     pair.swap();
     this.drawn(`${field} advection`, pair.read);
+  }
+  prepareVelocity(enabled: boolean) {
+    const state = this.buffers;
+    const { velocity, pool } = state;
+    const gl = this.gl,
+      n = velocity.read.size;
+    if (enabled) {
+      state.precise ??= pool.pair(n, gl.RG32F);
+      state.curlDraw ??= program(pool, "curl", curlShader);
+      state.forceDraw ??= program(pool, "confinement", confinement);
+      if (!state.curl) {
+        try {
+          state.curl = pool.target(velocity.read.size, this.gl.R32F);
+        } catch {
+          state.curl = pool.target(velocity.read.size, this.gl.R16F);
+        }
+      }
+    }
+    // Normalizing small curl gradients amplifies half-precision velocity errors.
+    // Preserve the field when switching, and the original arithmetic when off.
+    const next = enabled ? state.precise! : state.standard;
+    if (next === velocity) return;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, velocity.read.buffer);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, next.read.buffer);
+    gl.blitFramebuffer(0, 0, n, n, 0, 0, n, n, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    if (gl.getError() !== gl.NO_ERROR || gl.isContextLost())
+      throw new GraphicsUnavailable("Velocity transfer failed");
+    state.velocity = next;
+  }
+  confine(gain: number) {
+    const state = this.buffers;
+    const { velocity } = state;
+    state.curlDraw!(state.curl!, velocity.read);
+    this.drawn("curl", state.curl!);
+    state.forceDraw!(velocity.write, velocity.read, state.curl, { gain });
+    velocity.swap();
+    this.drawn("confinement", velocity.read);
   }
   project(sweeps: number, final = false) {
     const { div, velocity, pressure, draws } = this.buffers,
@@ -225,7 +271,9 @@ export class GpuFluidSolver {
       pressure.swap();
       this.drawn("pressure", pressure.read);
     }
-    draws.gradient(velocity.write, velocity.read, pressure.read);
+    draws.gradient(velocity.write, velocity.read, pressure.read, {
+      fullPrecision: velocity === this.buffers.precise,
+    });
     velocity.swap();
     this.drawn("gradient", velocity.read);
     if (final && this.capture) {

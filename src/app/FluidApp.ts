@@ -2,7 +2,7 @@
 
 import * as v from "valibot";
 import { LiveClock } from "../common/LiveClock";
-import { parity } from "../common/params";
+import { parity, vorticityLevels } from "../common/params";
 import { checkPlant, plantDefaults } from "../lsystem/pose";
 import { Recorder } from "../record/Recorder";
 import {
@@ -50,7 +50,8 @@ export class FluidApp {
     );
     if (!params)
       for (const spec of this.host.mode.paramSpec)
-        this.params = { ...this.params, [spec.key]: spec.default };
+        if (spec.key !== "vorticityStrength")
+          this.params = { ...this.params, [spec.key]: spec.default };
     this.queue = [];
     this.restart = true;
     if (this.recorder.active) this.recorder.mode(id, seed, this.params);
@@ -99,11 +100,19 @@ export class FluidApp {
     if (
       !spec ||
       !Number.isFinite(value) ||
+      (key === "vorticityStrength" &&
+        (!("solver" in this.params) || !vorticityLevels.includes(value))) ||
       (key === "count" && !Number.isInteger(value)) ||
       value < spec.min ||
       value > spec.max
     )
       throw new RangeError(`Invalid parameter: ${key}`);
+    if (
+      key === "vorticityStrength" &&
+      value === 0 &&
+      !("vorticityStrength" in this.params)
+    )
+      return;
     const next = { ...this.params, [key]: value };
     if ("minAngle" in next) checkPlant(next);
     this.update(next);
@@ -116,7 +125,9 @@ export class FluidApp {
       throw new RangeError("Invalid radius or decay");
     this.update({
       ...this.params,
-      ...config,
+      forceGain: config.forceGain,
+      radiusFrac: config.radiusFrac,
+      maxDelta: config.maxDelta,
       colorScheme:
         typeof config.colorScheme === "object"
           ? v.parse(gradientSchema, config.colorScheme)

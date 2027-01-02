@@ -92,14 +92,14 @@ function info(s: GpuFluidSolver) {
   return {
     renderer: gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),
     storage: [
-      "RG16F",
+      s.buffers.velocity.read.format === gl.RG32F ? "RG32F" : "RG16F",
       "RGBA16F",
       "R16F",
       s.buffers.pressure.read.format === gl.R32F ? "R32F" : "R16F",
     ],
   };
 }
-export function trajectory() {
+export function trajectory(vorticityStrength = 0, half = false) {
   const trace: string[] = [];
   const pixels = new Float32Array(128 * 128 * 4);
   const s = new GpuFluidSolver(document.createElement("canvas"), config(), {
@@ -120,8 +120,10 @@ export function trajectory() {
     },
   });
   const g = makeGrid();
-  const gpuParams = { ...parity };
+  const gpuParams = { ...parity, vorticityStrength };
   try {
+    if (half && vorticityStrength)
+      s.buffers.curl = s.buffers.pool.target(128, s.gl.R16F);
     for (let k = 0; k < 60; k++) {
       const inputs = k < 30 ? [impulse(32 + k, 64, 1, 0.5)] : [];
       for (const input of inputs) {
@@ -130,7 +132,7 @@ export function trajectory() {
         g.dv[i] = input.dy;
         g.ink[i] = 1;
       }
-      step(g, parity);
+      step(g, gpuParams);
       trace.length = 0;
       s.step(gpuParams.dt, inputs, gpuParams);
       assertParity(
@@ -154,7 +156,7 @@ export function trajectory() {
   }
 }
 
-export async function budget() {
+export async function budget(settings = parity) {
   const s = new GpuFluidSolver(document.createElement("canvas"), {
     simN: 512,
     canvasW: 1920,
@@ -167,7 +169,7 @@ export async function budget() {
     for (let i = 0; i < 330; i++) {
       if (i % 10 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
       const start = performance.now();
-      s.step(parity.dt, [impulse(i + 64, 256, 1, 0.5)], parity);
+      s.step(settings.dt, [impulse(i + 64, 256, 1, 0.5)], settings);
       s.render();
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
       if (i >= 30) times.push(performance.now() - start);
@@ -182,7 +184,7 @@ export async function budget() {
     times.sort((a, b) => a - b);
     return {
       ...info(s),
-      settings: parity,
+      settings,
       samplesUs,
       frames: times.length,
       median: (times[149]! + times[150]!) / 2,
@@ -194,7 +196,7 @@ export async function budget() {
 
 // Tile one tick of intermediate fields for a single synchronous readback.
 // Float-to-float blits preserve all half-float values, including invalid ones.
-export async function soak(initialImpulse = 64) {
+export async function soak(initialImpulse = 64, vorticityStrength = 0) {
   const n = 64,
     side = 9 * n;
   const stages: string[] = [];
@@ -222,7 +224,7 @@ export async function soak(initialImpulse = 64) {
     },
   });
   const gl = s.gl;
-  const params = { ...parity, decay: 0.98 };
+  const params = { ...parity, decay: 0.98, vorticityStrength };
   const cycles = [];
   try {
     atlas = s.buffers.pool.target(side, gl.RGBA32F);
@@ -247,7 +249,7 @@ export async function soak(initialImpulse = 64) {
             : [],
           params,
         );
-        if (stages.length !== (t < 800 ? 68 : 66))
+        if (stages.length !== (t < 800 ? 68 : 66) + (vorticityStrength ? 2 : 0))
           throw new Error(`Missing intermediate draw at tick ${s.tick}`);
         gl.bindFramebuffer(gl.FRAMEBUFFER, atlas.buffer);
         gl.readPixels(0, 0, side, side, gl.RGBA, gl.FLOAT, pixels);
@@ -255,7 +257,10 @@ export async function soak(initialImpulse = 64) {
           throw new Error(`Soak read failed at ${s.tick}`);
         for (const [k, stage] of stages.entries()) {
           const dye = stage.startsWith("dye"),
-            velocity = stage.startsWith("velocity") || stage === "gradient";
+            velocity =
+              stage.startsWith("velocity") ||
+              stage === "gradient" ||
+              stage === "confinement";
           const start = ((k % 9) * n + Math.floor(k / 9) * n * side) * 4;
           let total = 0,
             max = 0;

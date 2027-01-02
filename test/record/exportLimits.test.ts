@@ -58,7 +58,7 @@ test("scaleControls keeps z and time while scaling grid coordinates and velocity
   expect(scaleControl(point, 1)).not.toHaveProperty("landmarks");
   expect(plan(clip(120, 512), opts, 2048, live)).toEqual({
     grid: { simN: 2048, canvasW: 2048, canvasH: 2048 },
-    bytes: 40 * (2048 ** 2 + 256 ** 2) + 16 * (2048 ** 2 + 768 ** 2),
+    bytes: 40 * 2048 ** 2 + 60 * 256 ** 2 + 16 * (2048 ** 2 + 768 ** 2),
   });
 });
 test("offlineQuality changes sweeps independently of timestamps and switches modes", async () => {
@@ -305,4 +305,82 @@ test("recordedStep executes 180 fixed steps and ends at three seconds", async ()
   expect(f.step).toHaveBeenCalledTimes(180);
   for (const args of f.step.mock.calls) expect(args.at(2)).toBe(1 / r.tickRate);
   expect(f.sink.write).toHaveBeenLastCalledWith(179, 2983333, 16667);
+});
+
+test("reserve retained velocity and curl for a later edit on both grids at 512 MiB", () => {
+  const r = clip(3, 512);
+  r.schemaVersion = 6;
+  r.events.push({
+    kind: "setting",
+    key: "vorticityStrength",
+    value: 1,
+    tick: 1,
+    tSec: 0,
+    sequence: 1,
+  });
+  const active = { simN: 2048, canvasW: 1024, canvasH: 1024 };
+  const quality = { ...opts, canvasScale: 2 };
+  expect(plan(r, quality, 2048, active).bytes).toBe(512 * 1024 * 1024);
+  expect(() => plan(r, quality, 2048, { ...active, canvasW: 1025 })).toThrow(
+    "512 MiB",
+  );
+});
+test("scaledConfinementForce applies grid scale once after edits and re-entry", async () => {
+  const r = clip(7, 128);
+  r.params = { ...params, vorticityStrength: 1 };
+  r.schemaVersion = 6;
+  r.events.push(
+    {
+      kind: "setting",
+      key: "vorticityStrength",
+      value: 4,
+      tick: 2,
+      tSec: 0,
+      sequence: 1,
+    },
+    {
+      kind: "mode",
+      mode: "second",
+      seed: 1,
+      params,
+      tick: 4,
+      tSec: 0,
+      sequence: 2,
+    },
+    {
+      kind: "mode",
+      mode: "fluid",
+      seed: 2,
+      params: { ...params, vorticityStrength: 0.25 },
+      tick: 5,
+      tSec: 0,
+      sequence: 3,
+    },
+    {
+      kind: "setting",
+      key: "vorticityStrength",
+      value: 0,
+      tick: 6,
+      tSec: 0,
+      sequence: 4,
+    },
+  );
+  const original = JSON.stringify(r);
+  for (const gridScale of [1, 2, 4])
+    for (const canvasScale of [1, 3]) {
+      const f = fixtures();
+      await f.render(r, { ...opts, gridScale, canvasScale });
+      expect(
+        f.step.mock.calls.map((c) => Reflect.get(c[1], "vorticityStrength")),
+      ).toEqual([
+        gridScale,
+        gridScale,
+        4 * gridScale,
+        4 * gridScale,
+        undefined,
+        0.25 * gridScale,
+        0,
+      ]);
+      expect(JSON.stringify(r)).toBe(original);
+    }
 });

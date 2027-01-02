@@ -1,6 +1,6 @@
 // Only the fluid adapter converts ordered controls into dye and velocity impulses.
 import { brush, centerCount, SplatController } from "../app/SplatController";
-import { parity } from "../common/params";
+import { parity, vorticityLevels } from "../common/params";
 import { GpuFluidSolver, type Splat } from "../gpu/GpuFluidSolver";
 import type { Fbo } from "../gpu/gl";
 import type { Parameters } from "../record/serialize";
@@ -38,6 +38,19 @@ export class FluidSimulation implements Simulation {
       default: parity.decay,
       units: "fraction",
     },
+    ...(vorticityLevels.length > 1
+      ? [
+          {
+            key: "vorticityStrength",
+            label: "Vorticity",
+            min: 0,
+            max: Math.max(...vorticityLevels),
+            step: 0.25,
+            default: 0,
+            units: "scalar" as const,
+          },
+        ]
+      : []),
   ] as const;
   private solver?: Solver;
   private strokes!: SplatController;
@@ -74,7 +87,17 @@ export class FluidSimulation implements Simulation {
   step(dt: number, { controls, params }: SimInput & { params: Parameters }) {
     const splats = controls.flatMap((c) => this.strokes.fromSample(c, params));
     const { solver, visc, diff, iters, decay } = params;
-    this.fluid.step(dt, splats, { dt, solver, visc, diff, iters, decay });
+    this.fluid.step(dt, splats, {
+      dt,
+      solver,
+      visc,
+      diff,
+      iters,
+      decay,
+      ...(params.vorticityStrength
+        ? { vorticityStrength: params.vorticityStrength }
+        : {}),
+    });
   }
   intro() {
     this.fluid.step(parity.dt, seed(this.n), parity);

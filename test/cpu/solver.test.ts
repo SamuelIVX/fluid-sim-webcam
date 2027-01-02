@@ -9,6 +9,8 @@ import { makeGrid } from "../../src/cpu/FluidGridCPU";
 import {
   addSource,
   advect,
+  computeCurl,
+  confine,
   densStep,
   diffuse,
   divergence,
@@ -52,6 +54,9 @@ test("badStep", () => {
   const before = JSON.stringify(g);
   for (const invalid of [
     { dt: 1 },
+    ...[-1, NaN, Infinity, 1e60].map((vorticityStrength) => ({
+      vorticityStrength,
+    })),
     { iters: 0 },
     { iters: 1.5 },
     { iters: Infinity },
@@ -346,4 +351,75 @@ test("diagonalCornerParity on CPU", () => {
       ).toBeLessThanOrEqual(0.001);
     }
   }
+});
+
+test("analyticCurl handles rigid rotation, reflected walls and zero gradients", () => {
+  const g = makeGrid(8);
+  for (const spin of [0, -2, 2]) {
+    for (let j = 1; j <= 8; j++)
+      for (let i = 1; i <= 8; i++) {
+        const k = g.index(i, j);
+        g.u[k] = 3 - spin * j;
+        g.v[k] = -2 + spin * i;
+      }
+    setBnd(g, "u", g.u);
+    setBnd(g, "v", g.v);
+    const w = computeCurl(g);
+    expect(w[g.index(3, 4)]).toBe(2 * spin);
+    expect(w[g.index(1, 2)]).toBe(1.5 * spin);
+    expect(w[g.index(1, 1)]).toBe(spin);
+    expect(w[g.index(0, 0)]).toBe(spin);
+    expect(w[g.index(9, 9)]).toBe(spin);
+    const corner = g.index(8, 8);
+    const delta = spin / Math.SQRT2;
+    const expected = [g.u[corner]! - delta, g.v[corner]! + delta];
+    const k = g.index(4, 4),
+      u = g.u[k],
+      v = g.v[k];
+    confine(g, 1);
+    expect(g.u[corner]).toBeCloseTo(expected[0]!, 5);
+    expect(g.v[corner]).toBeCloseTo(expected[1]!, 5);
+    expect([g.u[k], g.v[k]]).toEqual([u, v]);
+    expect(g.u[g.index(0, 2)]).toBe(-g.u[g.index(1, 2)]!);
+    expect(g.v[g.index(2, 0)]).toBe(-g.v[g.index(2, 1)]!);
+  }
+});
+test("scaledConfinementForce rotates the magnitude gradient with the curl sign", () => {
+  for (const scale of [1, 2, 4])
+    for (const sign of [-1, 1]) {
+      const g = makeGrid(128 * scale);
+      for (let j = 1; j <= 8; j++)
+        for (let i = 1; i <= 8; i++) {
+          g.u[g.index(i, j)] = (-sign * j * j) / 2;
+          g.v[g.index(i, j)] = (sign * i * i) / 2;
+        }
+      confine(g, parity.dt * scale);
+      const k = g.index(3, 4),
+        delta = (sign * scale * 7) / Math.sqrt(2) / 60;
+      expect(g.u[k]).toBeCloseTo(-sign * 8 + delta, 5);
+      expect(g.v[k]).toBeCloseTo(sign * 4.5 - delta, 5);
+    }
+});
+test("disabledTrajectory skips scratch and positive force precedes projection", () => {
+  const a = makeGrid(8),
+    b = makeGrid(8),
+    c = makeGrid(8);
+  for (const g of [a, b, c]) g.du[44] = 2;
+  velStep(a, parity);
+  velStep(b, { ...parity, vorticityStrength: 0 });
+  expect([a.u, a.v, a.pressure, a.div]).toEqual([b.u, b.v, b.pressure, b.div]);
+  expect(b.curl).toBeUndefined();
+  velStep(c, { ...parity, vorticityStrength: 2 });
+  expect(c.curl?.some((x) => x !== 0)).toBe(true);
+  expect(c.u).not.toEqual(a.u);
+  // Reuse the first projection to check the exact gain and final pass order.
+  const expected = makeGrid(8);
+  advect(expected, "u", expected.u, c.u0, c.u0, c.v0, parity.dt);
+  advect(expected, "v", expected.v, c.v0, c.u0, c.v0, parity.dt);
+  confine(expected, 2 / 60);
+  project(expected, expected.u, expected.v, parity);
+  expect([c.u, c.v, c.div]).toEqual([expected.u, expected.v, expected.div]);
+  const d = new Float32Array(c.div.length);
+  divergence(c, c.u, c.v, d);
+  expect(d).not.toEqual(c.div);
 });

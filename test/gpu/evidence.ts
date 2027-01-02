@@ -1,5 +1,7 @@
 // Hardware adapter. No diagnostics, display or pixel reads inside solver-only timings.
+
 import { ModeHost } from "../../src/app/ModeHost";
+import { storage } from "../../src/app/performance";
 import { parity } from "../../src/common/params";
 import { makeGrid } from "../../src/cpu/FluidGridCPU";
 import { step } from "../../src/cpu/solver";
@@ -150,7 +152,7 @@ export async function observerOverhead() {
     precision,
     sweeps: 30,
     capabilities: "Float targets supported",
-    storageBytes: 40 * 512 ** 2 + 16 * 1920 * 1080,
+    storageBytes: storage(512) + 16 * 1920 * 1080,
   }));
   async function arm(enabled: boolean) {
     if (details.open !== enabled) {

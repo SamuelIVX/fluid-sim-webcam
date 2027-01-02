@@ -20,6 +20,12 @@ type Start = Omit<
   MotionRecording,
   "schemaVersion" | "tickRate" | "totalTicks" | "events"
 >;
+function snapshot(params: ModeParameters) {
+  const copy = structuredClone(params);
+  if ("solver" in copy && copy.vorticityStrength === 0)
+    delete copy.vorticityStrength;
+  return copy;
+}
 export class Recorder {
   private current?: MotionRecording;
   private pending: MotionEvent[] = [];
@@ -43,7 +49,9 @@ export class Recorder {
   }
   start(initial: Start) {
     this.current = {
-      ...structuredClone(initial),
+      ...initial,
+      liveCanvas: { ...initial.liveCanvas },
+      params: snapshot(initial.params),
       schemaVersion: 1,
       tickRate,
       totalTicks: 0,
@@ -106,7 +114,7 @@ export class Recorder {
       kind: "mode",
       mode,
       seed,
-      params: structuredClone(params),
+      params: snapshot(params),
     });
   }
   interrupt() {

@@ -25,7 +25,7 @@ Only fully validated input replaces a clip. Both import paths preserve the origi
 2. WHEN JSON is parsed, THE SYSTEM SHALL bound event count and total ticks before deep validation, replay iteration or graphics allocation.
 3. WHEN recording approaches a limit, THE SYSTEM SHALL preserve the last complete in-policy tick and tell the user why capture stopped.
 4. WHEN a supported clip is saved, THE SYSTEM SHALL allow the exported motion and diagnostics files to pass the same import policy.
-5. WHEN validating versions 1–5, THE SYSTEM SHALL require the version selected by all recorded modes and features and validate each event against the mode active at that sequence position.
+5. WHEN validating versions 1–6, THE SYSTEM SHALL require the version selected by all recorded modes and features and validate each event against the mode active at that sequence position.
 6. WHEN computing the playback step, THE SYSTEM SHALL use the reciprocal of the validated tick rate.
 7. WHEN publishing the implementation, THE SYSTEM SHALL document the format in 06, correct the registry state in 07 and align the README and affected spec references.
 
@@ -71,8 +71,9 @@ Count pending events as they arrive. Reserve enough serialized space for the fin
 | 3 | physarum | count, sensorAngle, distance, turnAngle, stepSize, deposit, diffuse, decay |
 | 4 | lsystem | minAngle, maxAngle, minSpread, maxSpread, minDepth, maxDepth |
 | 5 | fluid with gradient | Same keys as v1 with a complete validated gradient in colorScheme |
+| 6 | fluid with confinement | Optional vorticityStrength in addition to v1 or v5 parameters |
 
-The exact file version is the highest minimum required by initial settings, mode entries and committed changes. Count the full serialized stops against the existing byte allowance. A separate [gradient preset](21-visual-customization.md) has a 4 KiB file limit and cannot load as motion. For example, fluid → Physarum → Gray–Scott uses 3. A file declaring 4 for that sequence fails. Document required top-level fields, timing and sequence constraints, settings ranges, optional control landmarks and diagnostics metadata. Incompatible future changes require a version decision, old-reader rejection cases and backward-reading fixtures before release.
+The exact file version is the highest minimum required by initial settings, mode entries and committed changes. Reject unsupported strengths, explicit zero defaults, redundant zero events and confinement in other modes. A positive committed strength requires v6 even if later disabled. Count the full serialized stops against the existing byte allowance. A separate [gradient preset](21-visual-customization.md) has a 4 KiB file limit and cannot load as motion. For example, fluid → Physarum → Gray–Scott uses 3. A file declaring 4 for that sequence fails. Document required top-level fields, timing and sequence constraints, settings ranges, optional control landmarks and diagnostics metadata. Incompatible future changes require a version decision, old-reader rejection cases and backward-reading fixtures before release.
 
 ## Current State
 
@@ -93,5 +94,5 @@ Mutants to kill — accept L+1, reject L, read before checking bytes, count char
 ## Constraints
 
 - Dependencies: [06](06-motion-recording-offline-rerender.md), [07](07-simulation-mode-interface.md), [08](08-gray-scott-mode.md), [09](09-physarum-mode.md), [10](10-lsystem-mode.md), [12](12-green-engine-switch.md).
-- Backward compatibility: Maintain versions 1–5 within documented limits. Never silently truncate imported data.
+- Backward compatibility: Maintain versions 1–6 within documented limits. Never silently truncate imported data.
 - Oracle Contract: [Differential Oracle Contract](../../../README.md#differential-oracle-contract), item 6.

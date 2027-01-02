@@ -11,13 +11,19 @@ import { OfflineRenderer } from "../../src/record/OfflineRenderer";
 import { deserialize, serialize } from "../../src/record/serialize";
 import { createRegistry } from "../../src/sim/registry";
 
-export async function compareReplay(gradient = false) {
+export async function compareReplay(
+  gradient = false,
+  confined = false,
+  gridScale = 1,
+) {
   const original = palettes.Lava;
   const grid = { simN: 64, canvasW: 64, canvasH: 64 };
   const hashes: number[] = [];
+  const strengths: number[] = [];
   const step = GpuFluidSolver.prototype.step;
   GpuFluidSolver.prototype.step = function (...args) {
     step.apply(this, args);
+    strengths.push(args[2].vorticityStrength ?? 0);
     let hash = 2166136261;
     for (const field of [this.buffers.dye, this.buffers.velocity]) {
       const pixels = read(this.gl, field.read);
@@ -36,6 +42,7 @@ export async function compareReplay(gradient = false) {
     const app = new FluidApp(host);
     app.select("fluid", 0);
     if (gradient) app.configure({ ...brush, colorScheme: palette("Ocean") }, 1);
+    if (confined) app.parameter("vorticityStrength", 0.25);
     app.record(64, 64, 30);
     app.frame(0);
     app.source(1, "camera");
@@ -53,6 +60,7 @@ export async function compareReplay(gradient = false) {
       { ...brush, colorScheme: gradient ? palette("Lava") : "fixed" },
       1,
     );
+    if (confined) app.parameter("vorticityStrength", 4);
     hand(20, 0.4);
     app.frame(34);
     app.suspend(true, 35);
@@ -60,6 +68,7 @@ export async function compareReplay(gradient = false) {
     app.suspend(false, 30036);
     app.frame(30036);
     if (gradient) app.configure({ ...brush, colorScheme: "fixed" }, 1);
+    if (confined) app.parameter("vorticityStrength", 0);
     hand(30040, 0.8);
     app.frame(30053);
     app.frame(30087);
@@ -80,7 +89,7 @@ export async function compareReplay(gradient = false) {
       await new OfflineRenderer(2048, grid).render(
         factory,
         r,
-        { gridScale: 1, canvasScale: 1, tickRate: 60, output: "preview" },
+        { gridScale, canvasScale: 1, tickRate: 60, output: "preview" },
         async () => ({
           async write() {
             pixels.push(canvas.toDataURL());
@@ -93,7 +102,7 @@ export async function compareReplay(gradient = false) {
       );
       replays.push(hashes.splice(0));
     }
-    return { live, replays, frames };
+    return { live, replays, frames, strengths };
   } finally {
     palettes.Lava = original;
     host.stop();

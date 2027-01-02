@@ -327,3 +327,98 @@ test("dense gradient edits stop at the last complete tick within the byte allowa
     16 * 1024 * 1024 - 4096,
   );
 });
+
+test("v6Replay preserves gradients, positive strengths and a return to zero", () => {
+  const g = palette("Ocean");
+  const p = { ...params, colorScheme: g };
+  const rec = new Recorder();
+  for (const source of ["initial", "entry", "edit"]) {
+    rec.start({
+      ...clip(),
+      params: { ...p, vorticityStrength: source === "initial" ? 0.25 : 0 },
+    });
+    if (source === "entry") {
+      rec.mode("lsystem", 42, plantDefaults);
+      rec.mode("fluid", 13, { ...p, vorticityStrength: 4 });
+    }
+    if (source === "edit") rec.change("vorticityStrength", 0.5);
+    rec.complete();
+    rec.change("vorticityStrength", 0);
+    rec.complete();
+    const r = validated(rec.stop());
+    expect(r.schemaVersion).toBe(6);
+    expect(r.events.at(-1)).toMatchObject({
+      key: "vorticityStrength",
+      value: 0,
+    });
+    expect(deserialize(serialize(r))).toEqual(r);
+    for (const schemaVersion of [1, 2, 3, 4, 5, 7])
+      expect(() => validated({ ...r, schemaVersion })).toThrow("schemaVersion");
+  }
+  rec.start({ ...clip(), params: { ...params, vorticityStrength: 0 } });
+  rec.mode("fluid", 0, { ...params, vorticityStrength: 0 });
+  rec.complete();
+  const legacy = validated(rec.stop());
+  expect(legacy.schemaVersion).toBe(1);
+  expect(serialize(legacy)).not.toContain("vorticityStrength");
+  expect(() => validated({ ...legacy, schemaVersion: 6 })).toThrow(
+    "schemaVersion",
+  );
+});
+test("v6 rejects invalid or redundant force parameters before playback", () => {
+  const change = {
+    kind: "setting",
+    key: "vorticityStrength",
+    value: 1,
+    sequence: 0,
+    tick: 0,
+    tSec: 0,
+  };
+  for (const value of [
+    0,
+    NaN,
+    Infinity,
+    -1,
+    0.75,
+    5,
+    1e40,
+    null,
+    "1",
+    undefined,
+  ]) {
+    const r = {
+      ...clip(),
+      schemaVersion: typeof value === "number" && value > 0 ? 6 : 1,
+      events: [{ ...change, value }],
+    };
+    expect(() => validated(r)).toThrow();
+    if (value !== undefined)
+      expect(() =>
+        validated({
+          ...r,
+          events: [],
+          params: { ...params, vorticityStrength: value },
+        }),
+      ).toThrow();
+  }
+  expect(() =>
+    validated({
+      ...clip(),
+      mode: "grayscott",
+      schemaVersion: 6,
+      params: chemicalDefaults,
+      events: [change],
+    }),
+  ).toThrow("vorticityStrength");
+  expect(() =>
+    validated({
+      ...clip(),
+      schemaVersion: 6,
+      params: { ...params, vorticityStrength: 1 },
+      events: [
+        { ...change, value: 0 },
+        { ...change, value: 0, sequence: 1 },
+      ],
+    }),
+  ).toThrow("vorticityStrength");
+});

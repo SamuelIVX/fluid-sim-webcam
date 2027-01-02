@@ -21,6 +21,8 @@ export type Field = "velocity" | "dye";
 export interface Passes {
   splat(field: Field, input: Splat): void;
   diffuse(field: Field, a: number, sweeps: number): void;
+  prepareVelocity(enabled: boolean): void;
+  confine(gain: number): void;
   project(sweeps: number, final: boolean): void;
   advect(field: Field, dt: number, decay: number): void;
 }
@@ -47,10 +49,12 @@ export function runTick(
     )
       throw new RangeError("Invalid splat");
   }
+  passes.prepareVelocity(!!p.vorticityStrength);
   for (const s of splats) passes.splat("velocity", s);
   if (visc) passes.diffuse("velocity", visc, p.iters);
   passes.project(p.iters, false);
   passes.advect("velocity", dt, 1);
+  if (p.vorticityStrength) passes.confine(dt * p.vorticityStrength);
   passes.project(p.iters, true);
   for (const s of splats) passes.splat("dye", s);
   if (diff) passes.diffuse("dye", diff, p.iters);

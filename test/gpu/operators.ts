@@ -6,7 +6,14 @@ import { ModeHost } from "../../src/app/ModeHost";
 import { Metrics } from "../../src/app/performance";
 import { parity } from "../../src/common/params";
 import { makeGrid } from "../../src/cpu/FluidGridCPU";
-import { diffuse, divergence } from "../../src/cpu/solver";
+import {
+  computeCurl,
+  confine,
+  diffuse,
+  divergence,
+  setBnd,
+  step,
+} from "../../src/cpu/solver";
 import { GpuFluidSolver } from "../../src/gpu/GpuFluidSolver";
 import { Resources, read } from "../../src/gpu/gl";
 import { program } from "../../src/gpu/programs";
@@ -248,7 +255,7 @@ export async function restore() {
   const ext = gl.getExtension("WEBGL_lose_context");
   if (!ext) throw new Error("No loss extension");
   const old = solver.buffers;
-  solver.step(parity.dt, [impulse], parity);
+  solver.step(parity.dt, [impulse], { ...parity, vorticityStrength: 1 });
   const next = (event: string) =>
     new Promise((resolve) =>
       canvas.addEventListener(event, resolve, { once: true }),
@@ -269,9 +276,12 @@ export async function restore() {
   const fresh = solver.buffers;
   const reset =
     solver.tick === 0 &&
+    old.curl !== undefined &&
+    fresh.curl === undefined &&
+    fresh.precise === undefined &&
     fresh.draws.advect !== old.draws.advect &&
     fresh.velocity.read.texture !== old.velocity.read.texture;
-  solver.step(parity.dt, [], parity);
+  solver.step(parity.dt, [], { ...parity, vorticityStrength: 1 });
   const blank = read(gl, fresh.dye.read).every(
     (x, i) => i % 4 !== 0 || x === 0,
   );
@@ -429,5 +439,185 @@ export function cornerProbe() {
     });
   } finally {
     resources.dispose();
+  }
+}
+
+// Use exactly representable velocities for isolated comparisons, including wall cells.
+export function isolatedConfinement(strength: number, half: boolean) {
+  const s = new GpuFluidSolver(document.createElement("canvas"), config);
+  const { gl } = s;
+  const g = makeGrid();
+  let curlError = 0,
+    forceError = 0;
+  try {
+    if (half) s.buffers.curl = s.buffers.pool.target(128, gl.R16F);
+    s.prepareVelocity(true);
+    for (const mode of ["zero", "constant", "rigid", "positive", "negative"]) {
+      const values = new Float32Array(2 * 128 ** 2);
+      for (let j = 0; j < 128; j++)
+        for (let i = 0; i < 128; i++) {
+          const k = g.index(i + 1, j + 1),
+            x = i - 64,
+            y = j - 64;
+          const a =
+            mode === "rigid"
+              ? 1 / 8
+              : mode === "positive"
+                ? Math.max(0, 16 - Math.abs(x) - Math.abs(y)) / 32
+                : mode === "negative"
+                  ? -Math.max(0, 16 - Math.abs(x) - Math.abs(y)) / 32
+                  : 0;
+          values[2 * (j * 128 + i)] = g.u[k] = mode === "constant" ? 3 : -y * a;
+          values[2 * (j * 128 + i) + 1] = g.v[k] =
+            mode === "constant" ? -2 : x * a;
+        }
+      setBnd(g, "u", g.u);
+      setBnd(g, "v", g.v);
+      upload(gl, s.buffers.velocity.read, gl.RG, values);
+      confine(g, parity.dt * strength);
+      s.confine(parity.dt * strength);
+      const velocity = read(gl, s.buffers.velocity.read),
+        curl = read(gl, s.buffers.curl!);
+      for (const [reference, actual, component] of [
+        [g.curl!, curl, 0],
+        [g.u, velocity, 0],
+        [g.v, velocity, 1],
+      ] as const) {
+        let peak = 1,
+          err = 0;
+        for (let i = 0; i < 128 ** 2; i++) {
+          const ref =
+            reference[g.index((i % 128) + 1, Math.floor(i / 128) + 1)]!;
+          peak = Math.max(peak, Math.abs(ref));
+          err = Math.max(err, Math.abs(ref - actual[i * 4 + component]!));
+        }
+        if (reference === g.curl) curlError = Math.max(curlError, err / peak);
+        else forceError = Math.max(forceError, err / peak);
+      }
+    }
+    return { curlError, forceError };
+  } finally {
+    s.dispose();
+  }
+}
+
+export function vortexRetention(vorticityStrength: number, half = false) {
+  const s = new GpuFluidSolver(document.createElement("canvas"), config);
+  const g = makeGrid(),
+    gpu = makeGrid();
+  const params = { ...parity, vorticityStrength };
+  const data = new Float32Array(2 * 128 ** 2);
+  const cpuEnergy: number[] = [],
+    gpuEnergy: number[] = [];
+  function energy(grid: typeof g) {
+    const curl = computeCurl(grid);
+    let sum = 0;
+    for (let j = 2; j < 128; j++)
+      for (let i = 2; i < 128; i++) sum += curl[grid.index(i, j)]! ** 2;
+    return sum / 126 ** 2;
+  }
+  try {
+    if (half && vorticityStrength)
+      s.buffers.curl = s.buffers.pool.target(128, s.gl.R16F);
+    for (let j = 0; j < 128; j++)
+      for (let i = 0; i < 128; i++) {
+        const x = i - 63.5,
+          y = j - 63.5,
+          a = Math.exp(-(x * x + y * y) / 288),
+          k = g.index(i + 1, j + 1);
+        data[2 * (j * 128 + i)] = g.u[k] = -y * a;
+        data[2 * (j * 128 + i) + 1] = g.v[k] = x * a;
+      }
+    upload(s.gl, s.buffers.velocity.read, s.gl.RG, data);
+    for (let tick = 0; tick <= 120; tick++) {
+      if (tick) {
+        step(g, params);
+        s.step(parity.dt, [], params);
+      }
+      const flow = read(s.gl, s.buffers.velocity.read);
+      if (
+        !flow.every(Number.isFinite) ||
+        !g.u.every(Number.isFinite) ||
+        !g.v.every(Number.isFinite)
+      )
+        throw new Error("Nonfinite vortex");
+      if (tick % 60 === 0) {
+        for (let i = 0; i < 128 ** 2; i++) {
+          const k = g.index((i % 128) + 1, Math.floor(i / 128) + 1);
+          gpu.u[k] = flow[i * 4]!;
+          gpu.v[k] = flow[i * 4 + 1]!;
+        }
+        cpuEnergy.push(energy(g));
+        gpuEnergy.push(energy(gpu));
+      }
+    }
+    if (![...cpuEnergy, ...gpuEnergy].every(Number.isFinite))
+      throw new Error("Nonfinite vortex energy");
+    return { cpuEnergy, gpuEnergy };
+  } finally {
+    s.dispose();
+  }
+}
+
+export function curlLifetime() {
+  const canvas = document.createElement("canvas");
+  const gl = canvas.getContext("webgl2")!;
+  const counts = watchResources(gl);
+  const s = new GpuFluidSolver(canvas, config);
+  const status = gl.checkFramebufferStatus.bind(gl);
+  const params = { ...parity, vorticityStrength: 1 };
+  try {
+    s.step(parity.dt, [impulse], parity);
+    const before = counts();
+    const original = read(gl, s.buffers.velocity.read);
+    gl.checkFramebufferStatus = () => gl.FRAMEBUFFER_UNSUPPORTED;
+    let rejected = false;
+    try {
+      s.step(parity.dt, [impulse], params);
+    } catch {
+      rejected = true;
+    }
+    if (
+      !rejected ||
+      s.tick !== 1 ||
+      !read(gl, s.buffers.velocity.read).every((x, i) => x === original[i])
+    )
+      throw new Error("Changed field on failed allocation");
+    let allocated = 0;
+    gl.checkFramebufferStatus = (t) =>
+      ++allocated > 2 ? gl.FRAMEBUFFER_UNSUPPORTED : status(t);
+    rejected = false;
+    try {
+      s.step(parity.dt, [], params);
+    } catch {
+      rejected = true;
+    }
+    if (!rejected || s.tick !== 1) throw new Error("Dropped force");
+    gl.checkFramebufferStatus = (t) =>
+      ++allocated === 5 ? gl.FRAMEBUFFER_UNSUPPORTED : status(t);
+    s.step(parity.dt, [], params);
+    const fallback = s.buffers.curl?.format === gl.R16F;
+    gl.checkFramebufferStatus = status;
+    const active = counts();
+    s.step(parity.dt, [], parity);
+    s.step(parity.dt, [], params);
+    const reused = counts();
+    s.resize({ ...config, simN: 64 });
+    const resized = counts();
+    s.step(parity.dt, [], params);
+    const full = s.buffers.curl?.format === gl.R32F;
+    s.dispose();
+    return {
+      before,
+      active,
+      reused,
+      resized,
+      fallback,
+      full,
+      remaining: counts(),
+    };
+  } finally {
+    gl.checkFramebufferStatus = status;
+    s.dispose();
   }
 }

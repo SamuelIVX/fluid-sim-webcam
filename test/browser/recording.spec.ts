@@ -859,3 +859,28 @@ test("a failed mode switch seals only completed ticks before automatic fallback"
     ),
   ).toBe(false);
 });
+
+test("vorticity slider announces calibrated strengths and saves the return to zero", async ({
+  page,
+}) => {
+  const slider = page.getByRole("slider", { name: "Vorticity" });
+  await expect(slider).toHaveValue("0");
+  for (const value of [0.25, 0.5, 1, 2, 4]) {
+    await slider.press("ArrowRight");
+    await expect(slider).toHaveAttribute("aria-valuetext", String(value));
+  }
+  await page.locator("#record").click();
+  await expect(slider).toHaveAttribute("aria-valuetext", "4");
+  await slider.press("Home");
+  await page.locator("#pause").click();
+  await expect(page.locator("#tick")).toHaveText(/Tick [1-9]/);
+  await page.locator("#record").click();
+  const r = validated(await download(page, "#save"));
+  expect(r.schemaVersion).toBe(6);
+  expect(r.params).toMatchObject({ vorticityStrength: 4 });
+  expect(r.events).toContainEqual(
+    expect.objectContaining({ key: "vorticityStrength", value: 0 }),
+  );
+  await page.locator("#simulation").selectOption("grayscott");
+  await expect(slider).toHaveCount(0);
+});

@@ -52,6 +52,18 @@ test("sameBackendReplay preserves every field hash across a pause and delayed re
   expect(replays).toEqual([live, live]);
 });
 
+test("v6Replay accepts a scaled force beyond the live slider maximum", async ({
+  page,
+}) => {
+  await page.goto("./");
+  const { strengths, replays } = await page.evaluate(async () =>
+    (await import("./replay.ts" as string)).compareReplay(true, true, 2),
+  );
+  const scaled = [0.5, 8, 0, 0, 0];
+  expect(strengths).toEqual([0.25, 4, 0, 0, 0, ...scaled, ...scaled]);
+  expect(replays[0]).toEqual(replays[1]);
+});
+
 for (const source of ["2d", "webgl2"] as const)
   test(`decodedTickContent ${source} across complete and partial VP9 batches`, async ({
     page,
@@ -77,3 +89,15 @@ for (const source of ["2d", "webgl2"] as const)
       expect(frames).toEqual(expected.slice(0, count));
     }
   });
+
+test("v6Replay matches live hashes across precision switches and gradient edits", async ({
+  page,
+}) => {
+  await page.goto("./");
+  const { live, replays } = await page.evaluate(async () =>
+    (await import("./replay.ts" as string)).compareReplay(true, true),
+  );
+  expect(live).toHaveLength(5);
+  expect(new Set(live).size).toBeGreaterThan(2);
+  expect(replays).toEqual([live, live]);
+});
