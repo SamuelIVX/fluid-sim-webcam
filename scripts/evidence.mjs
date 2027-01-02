@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { cpus, platform, release, totalmem } from "node:os";
 import { chromium } from "playwright";
 import { createServer } from "vite";
+import { scalar, series, validate } from "./comparison.ts";
 
 const directory = process.env.EVIDENCE_DIR || "reports/evidence";
 await mkdir(directory, { recursive: true });
@@ -80,7 +81,75 @@ try {
         `Incomplete evidence environment for ${source.reference}`,
       );
   }
-  switch (process.argv[2]) {
+  /** @typedef {import("./comparison.ts").Observation} Observation */
+  /** @type {Observation[]} */
+  const observations = [];
+  /** @param {Pick<Observation,"id"|"precision"|"settings"|"metrics"> & Partial<Observation>} row */
+  function add(row) {
+    observations.push({
+      mode: "fluid",
+      backend: "WebGL2",
+      grid: 512,
+      canvas: [1920, 1080],
+      tracking: "off",
+      memoryMethod: "none",
+      fixture: { seed: 17 },
+      warmup: 60,
+      ...row,
+    });
+  }
+  /** @param {number} ms */
+  const us = (ms) => Math.round(ms * 1000);
+  const suite = process.argv[2];
+  if (suite !== "fixture") {
+    await page.evaluate(async () =>
+      (
+        await import("/fluid-sim-webcam/test/gpu/ownership.ts")
+      ).watchOwnership(),
+    );
+  }
+  switch (suite) {
+    case "modes": {
+      const result = await page.evaluate(async () => {
+        const { capabilities } = await import(
+          "/fluid-sim-webcam/test/gpu/hardware.ts"
+        );
+        const { modeStudy } = await import(
+          "/fluid-sim-webcam/test/gpu/evidence.ts"
+        );
+        return { ...modeStudy(), gpu: capabilities().gpu };
+      });
+      machine.gpu = result.gpu;
+      for (const { mode, samples, precision } of result.switches) {
+        add({
+          id: `switch-${mode}`,
+          mode,
+          grid: 128,
+          canvas: [512, 512],
+          precision,
+          warmup: 0,
+          settings: { order: result.switches.map((s) => s.mode).join(",") },
+          metrics: {
+            cold: scalar(Number(samples[0]), "us"),
+            warm: series(samples.slice(1)),
+          },
+        });
+      }
+      for (const part of /** @type {const} */ (["geometry", "render"])) {
+        add({
+          id: `plant-${part}`,
+          mode: "lsystem",
+          backend: part === "geometry" ? "CPU" : "WebGL2",
+          grid: 128,
+          canvas: [512, 512],
+          precision: "Float32",
+          warmup: 10,
+          settings: { depth: 6, angle: 25 },
+          metrics: { time: series(result[part]) },
+        });
+      }
+      break;
+    }
     case "hardware": {
       const capabilities = await page.evaluate(async () =>
         (await import("/fluid-sim-webcam/test/gpu/hardware.ts")).capabilities(),
@@ -119,6 +188,44 @@ try {
           await import("/fluid-sim-webcam/test/gpu/trackingBenchmark.ts")
         ).workerRecoveryStudy(),
       );
+      add({
+        id: "fluid-readback",
+        precision: fluid.storage.join("/"),
+        warmup: 30,
+        fixture: { seed: 64 },
+        settings: { ...fluid.settings, impulse: "horizontal" },
+        metrics: { frame: series(fluid.samplesUs) },
+      });
+      if (swarm) {
+        if (swarm.renderer !== machine.gpu)
+          throw new Error("Swarm renderer mismatch");
+        add({
+          id: "swarm",
+          mode: "physarum",
+          canvas: [512, 512],
+          precision: "R32F",
+          warmup: 30,
+          fixture: { seed: 42 },
+          settings: swarm.settings,
+          metrics: { frame: series(swarm.samplesUs) },
+        });
+      }
+      for (const group of chemistry)
+        for (const row of group.runs) {
+          if (row.variant !== "full") continue;
+          add({
+            id: `chemistry-${row.n}-${row.active}-${row.pair}`,
+            mode: "grayscott",
+            grid: row.n,
+            canvas: [row.n, row.n],
+            precision: "RG16F",
+            settings: { ...group.settings, active: row.active, guard: "full" },
+            metrics: {
+              frame: series(row.samplesUs),
+              guard: series(row.waitUs),
+            },
+          });
+        }
       await json("hardware.json", {
         machine,
         capabilities,
@@ -138,6 +245,29 @@ try {
           ),
         machine,
       );
+      machine.gpu = raw.machine.gpu;
+      for (const row of [...raw.rows, ...raw.extra]) {
+        for (const backend of /** @type {const} */ (["cpu", "gpu"])) {
+          const result = row[backend];
+          if (row.summary.status === "incomplete")
+            throw new Error("Incomplete sweep");
+          add({
+            id: `${backend}-${row.source.kind}-${row.n}`,
+            backend: backend === "cpu" ? "CPU" : "WebGL2",
+            grid: row.n,
+            canvas: [row.n, row.n],
+            precision: result.precision,
+            settings: { ...raw.settings, pattern: row.source.kind },
+            metrics: { step: series(result.times.map(us)) },
+          });
+        }
+      }
+      add({
+        id: "fluid-display",
+        precision: raw.display.precision,
+        settings: { ...raw.settings },
+        metrics: { frame: series(raw.display.times.map(us)) },
+      });
       await save("sweep.csv", csv);
       await json("sweep.json", raw);
       console.table(table);
@@ -184,6 +314,27 @@ try {
       if (!runs.every((run) => run.renderer === tracking.machine.gpu))
         throw new Error("Inconsistent tracking renderers");
       await requireIdentity(tracking.machine, tracking.source, digest);
+      machine.gpu = tracking.machine.gpu;
+      for (const r of runs) {
+        if (!r.intervalMs) throw new Error("No tracking intervals");
+        add({
+          id: `tracking-${r.mode}`,
+          tracking: r.mode,
+          fixture: { digest },
+          precision: r.precision,
+          settings: r.settings,
+          metrics: {
+            frame: series(r.intervalMs.samplesUs),
+            ticks: scalar(r.tickHz, "Hz"),
+            dropped: scalar(r.dropped, "count"),
+            ...(r.resultMs ? { result: series(r.resultMs.samplesUs) } : {}),
+            ...(r.inferenceMs
+              ? { inference: series(r.inferenceMs.samplesUs) }
+              : {}),
+            ...(r.submitMs ? { submission: series(r.submitMs.samplesUs) } : {}),
+          },
+        });
+      }
       await json("tracking.json", tracking);
       break;
     }
@@ -227,6 +378,37 @@ try {
         },
       };
       await requireIdentity(identity.machine, identity.source, digest);
+      machine.gpu = gpu;
+      /** @param {string} variant @param {number} renderMs @param {number} size @param {number} estimatedBytes @param {Observation["metrics"]} quality */
+      async function exported(
+        variant,
+        renderMs,
+        size,
+        estimatedBytes,
+        quality,
+      ) {
+        const precision = await page.evaluate(async () =>
+          (
+            await import("/fluid-sim-webcam/test/gpu/ownership.ts")
+          ).pressureFormat(),
+        );
+        add({
+          id: `export-${variant}`,
+          fixture: { digest },
+          precision,
+          warmup: 0,
+          canvas: [2048, 2048],
+          settings: { variant, frames: 180, fps: 60, codec: "VP9" },
+          memoryMethod: "Chrome process RSS sum at 200 ms and plan estimate",
+          metrics: {
+            render: scalar(us(renderMs), "us"),
+            encoded: scalar(size, "bytes"),
+            peakRSS: scalar(peakKiB * 1024, "bytes"),
+            estimated: scalar(estimatedBytes, "bytes"),
+            ...quality,
+          },
+        });
+      }
       const cdp = await browser.newBrowserCDPSession();
       const { processInfo } = await cdp.send("SystemInfo.getProcessInfo");
       const pids = processInfo.map((p) => p.id).join(",");
@@ -288,6 +470,18 @@ try {
               throw new Error("Missing cancellation");
             cancellations.push(check);
           }
+          /** @type {Observation["metrics"]} */
+          const quality = {};
+          for (const { tick, mae } of report.errors)
+            for (const [channel, value] of mae.entries())
+              quality[`mae-${tick}-${channel}`] = scalar(value, "mae");
+          await exported(
+            variant,
+            report.renderMs,
+            report.bytes,
+            report.estimatedBytes,
+            quality,
+          );
           await save(
             `${variant}.png`,
             Buffer.from(sheet.split(",")[1] ?? "", "base64"),
@@ -321,6 +515,13 @@ try {
           if (!bytes.length) throw new Error("Incomplete export");
           await save(name, bytes);
         }
+        await exported(
+          "art",
+          report.renderMs,
+          Buffer.from(url.split(",")[1] ?? "", "base64").length,
+          report.bytes,
+          {},
+        );
         await json("art.json", {
           ...identity,
           peakKiB,
@@ -339,7 +540,37 @@ try {
       break;
     }
     default:
-      throw new Error("Choose hardware, sweep, tracking, fixture, vp9 or art");
+      throw new Error(
+        "Choose modes, hardware, sweep, tracking, fixture, vp9 or art",
+      );
+  }
+  if (observations.length) {
+    const resources = await page.evaluate(async () =>
+      (await import("/fluid-sim-webcam/test/gpu/ownership.ts")).ownership(),
+    );
+    const pair = Number(process.env.EVIDENCE_PAIR ?? 1),
+      order = Number(process.env.EVIDENCE_ORDER ?? 1);
+    const hardware = await page.evaluate(
+      async (machine) =>
+        (
+          await import("/fluid-sim-webcam/src/evidence/perfHarness.ts")
+        ).eligibleRenderer(machine.gpu),
+      machine,
+    );
+    if (!hardware) throw new Error("Hardware identity unavailable");
+    // Each adapter throws on failed output checks before reaching publication.
+    const [record] = validate({
+      version: 1,
+      protocol: "profile-1",
+      pair,
+      order,
+      machine,
+      resources,
+      observations,
+      correct: true,
+    });
+    const label = suite === "vp9" ? `vp9-${process.argv[3]}` : suite;
+    await json(`${label}.v1.json`, record);
   }
 } finally {
   await browser?.close();

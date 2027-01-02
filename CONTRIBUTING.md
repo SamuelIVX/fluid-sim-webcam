@@ -100,6 +100,54 @@ GitHub [allows PR-triggered code scanning uploads](https://docs.github.com/en/en
 
 Run `npm run build` twice, first from a clean checkout and then with the cache. Compare the three published hashes to the manifest. Compare the notice index, project license, package license files and MediaPipe NOTICE in the artifact against their sources. Keep the MPL source link aligned with the shipped version.
 
+## Compare performance evidence
+
+Use two clean checkouts on the same physical machine, with the same Chrome build, driver, OS, dependencies and fixture. Install the pinned dependencies in each. Keep generated files outside tracked paths. Run one collector at a time on an otherwise idle machine. New runs write a version 1 JSON file alongside the original report. Historical reports lack the full workload and ownership metadata, so they remain ineligible for automated comparison.
+
+The example below measures mode changes and plant geometry. Set `BASE` and `CANDIDATE` to the two checkout paths. Both need the version 1 collector. The loop alternates which build goes first. Pair numbers begin at 1. The individual commands default to pair 1 and order 1 for exploratory runs.
+
+```sh
+set -e
+out=$(mktemp -d)
+for pair in 1 2 3; do
+  order=1
+  builds="baseline candidate"
+  if [ "$pair" = 2 ]; then builds="candidate baseline"; fi
+  for build in $builds; do
+    checkout=$BASE
+    if [ "$build" = candidate ]; then checkout=$CANDIDATE; fi
+    (cd "$checkout" && EVIDENCE_PAIR="$pair" EVIDENCE_ORDER="$order" \
+      EVIDENCE_DIR="$out/$build/$pair" node scripts/evidence.mjs modes)
+    order=$((order + 1))
+  done
+done
+for build in baseline candidate; do
+  jq -s '.' "$out/$build"/*/modes.v1.json > "$out/$build.json"
+done
+node scripts/compare-evidence.mjs "$out/baseline.json" "$out/candidate.json"
+```
+
+Run this example under a POSIX shell with `jq` for grouping. The comparison command itself only requires Node and the project dependencies. It accepts a single sidecar or a JSON array per input. Preserve all individual runs and keep the two inputs separate. Replace `modes` and the corresponding file name with another collector as needed.
+
+| Command suffix | Sidecar | Measurements |
+| --- | --- | --- |
+| `sweep` | `sweep.v1.json` | CPU and completed GPU ticks by grid and input, completed GPU display |
+| `hardware` | `hardware.v1.json` | Fluid, fixed-population swarm when supported and guarded chemistry by input and repetition |
+| `modes` | `modes.v1.json` | First selection on this context, repeated switches, plant geometry and completed draws |
+| `tracking` | `tracking.v1.json` | Cadence, detector and submission timings using the pinned image |
+| `vp9 batch` | `vp9-batch.v1.json` | Duration, bytes, per-channel error against references, estimated allocation and sampled RSS |
+| `art` | `art.v1.json` | Duration, bytes, estimated allocation and sampled RSS |
+
+Use the hardware setup below for camera fixtures and non-Mac driver identity. Use the same VP9 variant in both builds. Estimated working bytes come from the renderer plan. Peak RSS sums Chrome processes sampled every 200 ms and can miss short peaks. Neither measures live object ownership.
+
+### Reading a comparison
+
+The command prints JSON. Exit 0 covers valid results, including advisory regressions and inconclusive measurements. Exit 1 indicates malformed data, a failed correctness check or unbalanced ownership. Exit 2 lists incompatible conditions and suppresses comparative percentages. Sample SHA-256 digests cover the JSON encoding of each raw number array. They detect accidental changes, and cannot authenticate a report.
+
+Timings use integer microseconds. The tool calculates nearest-rank median, P95 and P99 per series within each run. P99 and non-timing outcomes are descriptive. A median or scalar duration must worsen by more than 10% in every pair, or P95 by more than 15%, with every increase larger than the range of the corresponding baseline statistic. A zero baseline, insufficient pairing, mixed direction or a change within that range makes the metric inconclusive. Check individual metrics even when the overall result is inconclusive. Review numerical parity and decoded quality before attributing any improvement to a change.
+
+Run `npm run test:gpu -- lifecycle.spec.ts` to check release on success, cancellation and failure. Counters observe explicit WebGL create/delete calls on the application’s HTML canvases, generated capture tracks, workers, video frames, encoders and file writers. They exclude detector-internal offscreen WebGL allocations and browser or driver caches. CI runs these checks and deterministic comparison fixtures without timing gates.
+
 ## Hardware studies
 
 Run from a clean checkout with dependencies installed, a hardware-backed Chrome session and the verified MediaPipe image described above. Run the following commands in Bash, separately from other benchmarks. Keep new output outside the checkout.

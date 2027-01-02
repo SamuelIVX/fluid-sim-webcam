@@ -7,7 +7,7 @@ import { GpuFluidSolver, type Splat } from "../../src/gpu/GpuFluidSolver";
 import { type Fbo, type GL, Resources, read } from "../../src/gpu/gl";
 import { program } from "../../src/gpu/programs";
 import advection from "../../src/gpu/shaders/advect.glsl?raw";
-import { assertParity } from "./contract";
+import { assertParity, verifyFields } from "./contract";
 
 export function upload(
   gl: GL,
@@ -174,10 +174,15 @@ export async function budget() {
       if (gl.getError() !== gl.NO_ERROR || gl.isContextLost())
         throw new Error("Frame failed");
     }
+    verifyFields(gl, {
+      dye: s.buffers.dye.read,
+      velocity: s.buffers.velocity.read,
+    });
     const samplesUs = times.map((ms) => Math.round(ms * 1000));
     times.sort((a, b) => a - b);
     return {
       ...info(s),
+      settings: parity,
       samplesUs,
       frames: times.length,
       median: (times[149]! + times[150]!) / 2,

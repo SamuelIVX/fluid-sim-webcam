@@ -7,7 +7,7 @@ Compare repeatable benchmark runs and detect resource leaks across exports and m
 ## Scope
 
 - Package / Module: `fluid-sim-webcam` / reproducible measurement tools.
-- Modifies: `scripts/evidence.mjs`, `src/evidence/perfHarness.ts`, `test/gpu/evidence.ts`, `test/gpu/exportStudy.ts` and `CONTRIBUTING.md`. Add `scripts/compare-evidence.mjs`, `test/evidence/comparison.test.ts` and `test/gpu/lifecycle.spec.ts`. Update [11](11-evidence-artifact.md) and [16](16-hardware-performance.md).
+- Modifies: `scripts/evidence.mjs`, `src/evidence/perfHarness.ts`, `test/gpu/evidence.ts`, `test/gpu/exportStudy.ts` and `CONTRIBUTING.md`. Include actual tracking precision in `test/gpu/trackingBenchmark.ts`. Add `scripts/comparison.ts`, `test/gpu/ownership.ts`, `test/gpu/lifecycle.ts`, `scripts/compare-evidence.mjs`, `test/evidence/comparison.test.ts` and `test/gpu/lifecycle.spec.ts`. Update [11](11-evidence-artifact.md) and [16](16-hardware-performance.md).
 - Off-limits: simulation defaults, production instrumentation policy (19), historical evidence and hosted timing gates (00, 15).
 
 ## Non-Goals
@@ -57,7 +57,9 @@ Cover the CPU grid sweep, completed WebGL2 fluid frames, guarded chemistry, fixe
 
 - [verified] The existing evidence tests recompute historical tables and validate clip and fixture identities.
 - [verified] Spec 16 records process RSS with limitations and uses paired VP9 experiments.
-- [unverified] Comparable samples across revisions and additional physical devices remain to be collected.
+- [verified] The [offline comparison](../../../CONTRIBUTING.md#compare-performance-evidence) recomputes per-run statistics, rejects bad counts and digests, and suppresses deltas across incompatible conditions.
+- [verified] The Chromium lifecycle tests exercise 20 cycles through all modes, ten alternating export outcomes, separate initialization and write failures and two synthetic camera shutdown paths. Counts cover application ownership. MediaPipe's private offscreen canvas is outside this scope.
+- [unverified] Performance changes across production revisions and additional physical devices still require matched measurement.
 
 ## Tests
 

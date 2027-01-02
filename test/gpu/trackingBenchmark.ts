@@ -2,16 +2,19 @@
 import wasmLoaderPath from "@mediapipe/tasks-vision/vision_wasm_internal.js?url";
 import wasmBinaryPath from "@mediapipe/tasks-vision/vision_wasm_internal.wasm?url";
 import { FluidApp } from "../../src/app/FluidApp";
+import { parity } from "../../src/common/params";
 import { GpuFluidSolver } from "../../src/gpu/GpuFluidSolver";
 import { loadDetector } from "../../src/tracking/detector";
 import { InferenceQueue } from "../../src/tracking/scheduling";
 import type { RequestFrame, Result } from "../../src/tracking/types";
 import { fluidHost } from "../sim/fluidHost";
+import { verifyFields } from "./contract";
 
 export async function compare(source: string, mode: "worker" | "main" | "off") {
   const photo = new Image();
   photo.src = source;
   await photo.decode();
+  const captureHz = 30;
   const surface = new OffscreenCanvas(640, 480);
   const ctx = surface.getContext("2d");
   if (!ctx) throw new Error("No capture surface");
@@ -118,7 +121,7 @@ export async function compare(source: string, mode: "worker" | "main" | "off") {
       }
       last = now;
       if (mode !== "off" && now >= next) {
-        next = Math.max(next + 1000 / 30, now + 1);
+        next = Math.max(next + 1000 / captureHz, now + 1);
         queue.capture(now, now, () => {
           ctx.fillStyle = "#000";
           ctx.fillRect(0, 0, 640, 480);
@@ -152,9 +155,26 @@ export async function compare(source: string, mode: "worker" | "main" | "off") {
       };
     }
     const gl = solver.gl;
+    verifyFields(gl, {
+      dye: solver.buffers.dye.read,
+      velocity: solver.buffers.velocity.read,
+    });
+    if (!("solver" in app.settings))
+      throw new Error("Expected fluid tracking settings");
+    const { fixedColor, ...settings } = app.settings;
     const debug = gl.getExtension("WEBGL_debug_renderer_info");
     return {
       renderer: gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),
+      precision:
+        solver.buffers.pressure.read.format === gl.R32F ? "R32F" : "R16F",
+      settings: {
+        ...settings,
+        fixedColor: fixedColor.join(","),
+        dt: parity.dt,
+        captureHz,
+        width: surface.width,
+        height: surface.height,
+      },
       browser: navigator.userAgent,
       mode,
       seconds,

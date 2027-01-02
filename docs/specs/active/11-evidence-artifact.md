@@ -84,6 +84,8 @@ For 05 use the README laptop and compare both inference paths. Report software c
 
 ## Current State
 
+- [verified] New measurements include [Spec 20](20-performance-regression.md) sidecars for offline comparison. Retained historical reports remain readable and lack the pairing metadata required by the new command.
+
 - [verified] The follow-up retains raw completed frames, synthetic tracking and nine matched exports. See the [hardware study](../../evidence/hardware/README.md).
 - [verified] The [M4 report](../../evidence/README.md) covers projection, all five grids, four additional workloads, completed display timing, two tracking paths and a decoded 180-frame 2048² replay. GPU throughput first exceeded CPU throughput at 256² among the tested sizes.
 - [unverified] Physical swipe latency, a consented recording and desktop performance remain open. Tracking measurements use the pinned two-hand image.

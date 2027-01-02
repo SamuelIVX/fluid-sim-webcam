@@ -1,4 +1,5 @@
 // Hardware adapter. No diagnostics, display or pixel reads inside solver-only timings.
+import { ModeHost } from "../../src/app/ModeHost";
 import { parity } from "../../src/common/params";
 import { makeGrid } from "../../src/cpu/FluidGridCPU";
 import { step } from "../../src/cpu/solver";
@@ -14,6 +15,12 @@ import {
   table,
 } from "../../src/evidence/perfHarness";
 import { GpuFluidSolver } from "../../src/gpu/GpuFluidSolver";
+import { PlantGrammar } from "../../src/lsystem/grammar";
+import { plantDefaults } from "../../src/lsystem/pose";
+import { turtle } from "../../src/lsystem/turtle";
+import { FluidSimulation } from "../../src/sim/FluidSimulation";
+import { createRegistry } from "../../src/sim/registry";
+import { verifyFields } from "./contract";
 
 const canvas = () => document.createElement("canvas");
 const channel = new MessageChannel();
@@ -65,6 +72,10 @@ function runner(backend: Backend, n: number): Runner {
         }
         step(g, parity);
       },
+      verify() {
+        if (![g.u, g.v, g.dye].every((field) => field.every(Number.isFinite)))
+          throw new Error("Nonfinite CPU result");
+      },
       dispose() {},
     };
   }
@@ -80,6 +91,12 @@ function runner(backend: Backend, n: number): Runner {
       await complete(gl);
       if (gl.getError() !== gl.NO_ERROR || gl.isContextLost())
         throw new Error("Invalid GPU measurement");
+    },
+    verify() {
+      verifyFields(gl, {
+        dye: solver.buffers.dye.read,
+        velocity: solver.buffers.velocity.read,
+      });
     },
     dispose() {
       solver.dispose();
@@ -174,4 +191,79 @@ export async function observerOverhead() {
     pairs.push({ on, off, percent: 100 * (on / off - 1) });
   }
   return { renderer, pairs };
+}
+
+// Cold means first selection on this context. Warm repeats include disposal of the prior mode.
+export function modeStudy() {
+  const gl = canvas().getContext("webgl2", {
+    alpha: false,
+    depth: false,
+    antialias: false,
+  });
+  if (!gl) throw new Error("Missing WebGL2");
+  const registry = createRegistry();
+  const host = new ModeHost(registry, gl, {
+    simN: 128,
+    canvasW: 512,
+    canvasH: 512,
+  });
+  const modes = registry.ids.filter(
+    (id) => id !== "physarum" || gl.getExtension("EXT_float_blend"),
+  );
+  const pixel = new Uint8Array(4);
+  const switches = modes.map((mode) => ({
+    mode,
+    precision: "",
+    samples: [] as number[],
+  }));
+  const geometry: number[] = [],
+    render: number[] = [];
+  const commands = new PlantGrammar().get(6);
+  try {
+    for (let i = 0; i <= 20; i++) {
+      for (const entry of switches) {
+        const start = performance.now();
+        host.select(entry.mode, 17);
+        host.render();
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+        entry.samples.push(Math.round((performance.now() - start) * 1000));
+        if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR)
+          throw new Error("Invalid switch");
+        entry.precision =
+          host.mode instanceof FluidSimulation
+            ? String(host.mode.pressurePrecision)
+            : entry.mode === "grayscott"
+              ? "RG16F"
+              : entry.mode === "physarum"
+                ? "R32F"
+                : "Float32";
+      }
+    }
+    host.select("lsystem", 17);
+    host.step(1 / 60, [], {
+      ...plantDefaults,
+      minDepth: 6,
+      maxDepth: 8,
+      minAngle: 25,
+    });
+    for (let i = 0; i < 110; i++) {
+      const start = performance.now();
+      const shape = turtle(commands, 25);
+      const time = performance.now() - start;
+      if (!shape.vertices.length || !shape.vertices.every(Number.isFinite))
+        throw new Error("Invalid plant vertices");
+      const before = performance.now();
+      host.render();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      if (i >= 10) {
+        geometry.push(Math.round(time * 1000));
+        render.push(Math.round((performance.now() - before) * 1000));
+      }
+      if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR)
+        throw new Error("Invalid plant draw");
+    }
+    return { switches, geometry, render };
+  } finally {
+    host.stop();
+  }
 }

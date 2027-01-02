@@ -199,3 +199,21 @@ test("offlineDemo and missingArtifact require every decoded frame and high resol
       verifyClip(args[0], args[1], args[2], [...args[3]], args[4]),
     ).toThrow("Incomplete");
 });
+
+test("invalid output rejects fast timings and still disposes the runner", async () => {
+  const dispose = vi.fn();
+  await expect(
+    measure(
+      {
+        precision: "Float32",
+        step() {},
+        verify() {
+          throw new Error("Nonfinite result");
+        },
+        dispose,
+      },
+      benchmarkInput(64),
+    ),
+  ).rejects.toThrow("Nonfinite result");
+  expect(dispose).toHaveBeenCalledOnce();
+});
